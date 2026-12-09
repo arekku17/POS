@@ -1,0 +1,37 @@
+# Cambia "app" por un nombre único antes de desplegar (o usa `fly launch --no-deploy --copy-config`).
+app = "posnic-pos"
+primary_region = "dfw"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  HOST = "0.0.0.0"
+  POSNIC_UPLOADS_DIR = "/data/uploads"
+  MAX_POOL_SIZE = "5"
+
+# Imágenes/archivos subidos por la tienda (persisten entre despliegues)
+[mounts]
+  source = "posnic_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Un POS no debe "dormirse": workers internos (precios programados, notificaciones)
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "30s"
+    timeout = "10s"
+    method = "GET"
+    path = "/api/readyz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
