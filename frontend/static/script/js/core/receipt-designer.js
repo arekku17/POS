@@ -210,6 +210,17 @@
         var sheet = !!contract.formats[format].height;
         var currency = (typeof data.currency_type === 'string' ? data.currency_type : '') || PosnicPro.local.get('currencySign') || '';
         var money = function (v) { return esc(currency) + ' ' + esc(Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
+        // Payment methods are stored in English (Cash, Card...); print them in
+        // the receipt's language. A printed reference after " · " is kept.
+        var methodKeys = { cash: 'lang_cash', card: 'lang_card', 'credit card': 'lang_card', 'debit card': 'lang_card',
+            upi: 'lang_upi', qrpay: 'lang_qrpay', 'bank transfer': 'lang_bank_transfer' };
+        var method = function (value) {
+            var parts = String(value || '').split(' · ');
+            var name = parts[0].trim();
+            var key = methodKeys[name.toLowerCase().replace(/[_-]/g, ' ')];
+            parts[0] = key ? text(key, name) : name;
+            return parts.join(' · ');
+        };
         var pair = function (name, value, total) { return '<div class="rd-total-row' + (total ? ' rd-grand-total' : '') + '"><span>' + esc(label(name)) + '</span><span>' + value + '</span></div>'; };
         var items = data.items || [];
         // Saved/reprinted receipts can supply canonical lines without legacy items.
@@ -337,8 +348,8 @@
                 content += pair('Total', money(data.items_total), true);
                 if (!beforePayment && data.sales_id) {
                     var paymentRows = PosnicSalePayments.receiptRows(data);
-                    if (b.showPaymentMethod !== false && paymentRows.length) paymentRows.forEach(function (row) { content += pair(row.method, money(row.amount)); });
-                    else if (b.showPaymentMethod !== false && data.payment_mode) content += pair('Payment', esc(data.payment_mode));
+                    if (b.showPaymentMethod !== false && paymentRows.length) paymentRows.forEach(function (row) { content += pair(method(row.method), money(row.amount)); });
+                    else if (b.showPaymentMethod !== false && data.payment_mode) content += pair('Payment', esc(method(data.payment_mode)));
                     if (data.partial_check === true || data.partial_check === 'true') content += pair('Payments / credits', money(data.partial_balance)) + pair('Balance due', money(data.payment_pending));
                 }
                 content += '</div>';
