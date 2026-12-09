@@ -1440,9 +1440,9 @@ body {
    so set it explicitly: theme text colour at rest, white on hover. width:auto
    like the theme icon, because the default .infobar-icon 60px pill read as a
    different, wider control than its neighbours. */
-#shift_clock_btn, #bell_feed_btn { width: auto !important; min-width: 40px; justify-content: center; align-items: center; }
-#shift_clock_btn .shift-clock-ico, #bell_feed_btn .shift-clock-ico { width: 20px !important; height: 20px !important; flex: 0 0 20px; margin: auto; display: block; color: var(--theme-text-primary, #495057) !important; }
-#shift_clock_btn:hover .shift-clock-ico, #bell_feed_btn:hover .shift-clock-ico { color: #fff !important; }
+#shift_clock_btn, #bell_feed_btn, #bt_printer_btn { width: auto !important; min-width: 40px; justify-content: center; align-items: center; }
+#shift_clock_btn .shift-clock-ico, #bell_feed_btn .shift-clock-ico, #bt_printer_btn .shift-clock-ico { width: 20px !important; height: 20px !important; flex: 0 0 20px; margin: auto; display: block; color: var(--theme-text-primary, #495057) !important; }
+#shift_clock_btn:hover .shift-clock-ico, #bell_feed_btn:hover .shift-clock-ico, #bt_printer_btn:hover .shift-clock-ico { color: #fff !important; }
 
 /* On-shift indicator: a small green dot on the clock button while the user is
    clocked in - identification without shouting. Set by shiftWidget (refresh +
