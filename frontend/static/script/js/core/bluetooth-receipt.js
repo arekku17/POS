@@ -19,8 +19,6 @@
         '58': { contentMm: 48, dots: 384 },
         '80': { contentMm: 72, dots: 576 }
     };
-    // Rows per raster image; small strips keep cheap printers' buffers happy.
-    var STRIP = 240;
 
     var printer = null;
     var busy = false;
@@ -178,16 +176,10 @@
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(canvas, 0, 0, width, height);
 
+        // One image for the whole receipt, as the printer handled it before.
         var encoder = new window.EscPosEncoder({ imageMode: 'raster', columns: format === '80' ? 48 : 32 });
         encoder.initialize();
-        for (var top = 0; top < full.height; top += STRIP) {
-            var rows = Math.min(STRIP, full.height - top);
-            var strip = document.createElement('canvas');
-            strip.width = width;
-            strip.height = rows;
-            strip.getContext('2d').drawImage(full, 0, top, width, rows, 0, 0, width, rows);
-            encoder.image(strip, width, rows, 'atkinson');
-        }
+        encoder.image(full, width, full.height, 'atkinson');
         encoder.newline().newline().newline().newline();
         return encoder.encode();
     }
