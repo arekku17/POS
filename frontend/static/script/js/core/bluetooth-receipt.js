@@ -239,7 +239,8 @@
     };
 
     /* ---------------------------------------------------------------------
-     * Sale receipts are printed in Spanish, with the store's logo.
+     * Sale receipts are printed in Spanish, with the store's logo and without
+ * the default "Made with Posnic" footer.
      *
      * The receipt renderer already reads its labels from a wording snapshot
      * when the sale carries one, so the Spanish catalogue is supplied as that
@@ -249,8 +250,7 @@
     var spanish = null;
     var ES_TEXT = {
         'Thank you! Visit again.': '¡Gracias por su compra! Vuelva pronto.',
-        'Thank you for shopping!': '¡Gracias por su compra!',
-        'Made with Posnic · posnic.com': 'Hecho con Posnic · posnic.com'
+        'Thank you for shopping!': '¡Gracias por su compra!'
     };
 
     function loadSpanish() {
@@ -285,7 +285,8 @@
             if (data.receipt_designs && designer) {
                 var designs = designer.copy(data.receipt_designs);
                 var branding = String(designs.brandingText || '').trim();
-                if (!branding || ES_TEXT[branding]) designs.brandingText = ES_TEXT['Made with Posnic · posnic.com'];
+                // No "Made with Posnic" line; a footer the shop wrote itself still prints.
+                if (!branding || /^(Made with|Hecho con) Posnic/i.test(branding)) designs.showBranding = false;
                 var logo = hasStoreLogo(data);
                 Object.keys(designs.layouts || {}).forEach(function (format) {
                     var layout = designs.layouts[format];
