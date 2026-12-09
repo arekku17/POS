@@ -488,6 +488,13 @@
                     return result;
                 }).catch(failure);
         }
+        var bluetooth = PosnicPro.bluetoothPrinter;
+        if (bluetooth && bluetooth.isConnected() && ['58', '80', '112'].indexOf(format) !== -1) {
+            return bluetooth.printHtml(html, format).then(function () {
+                if (!options.sample && !options.batch) PosnicPro.afterPrint();
+                return { success: true, bluetooth: true };
+            }).catch(failure);
+        }
         var frame = $('<iframe title="Receipt print" data-t-title="lang_receipt_print" sandbox="allow-same-origin allow-modals">').css({ position: 'fixed', left: '-10000px', top: 0, width: contract.formats[format].width + 'mm', height: '1000px', border: 0 });
         return new Promise(function (resolve, reject) {
             var loadTimeout = setTimeout(function () { frame.remove(); reject(new Error(label('Print failed'))); }, 15000);
@@ -514,6 +521,11 @@
         try {
             if (PosnicPro.printSettings) await PosnicPro.printSettings.ready();
             if (!data.receipt_designs) data = Object.assign({}, data, { receipt_designs: defaults(data) });
+            // Sale receipts print in Spanish and carry the store logo.
+            if (PosnicPro.saleReceiptSpanish) data = await PosnicPro.saleReceiptSpanish.apply(data);
+            // A connected Bluetooth printer sets the roll width, unless a sheet was asked for.
+            var bluetooth = !window.electronAPI && PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.isConnected();
+            if (bluetooth && ['a4', 'a5', 'letter'].indexOf(requested) === -1) requested = PosnicPro.bluetoothPrinter.paper();
             var targets = window.electronAPI && PosnicPro.printSettings ? PosnicPro.printSettings.get('sales') : [null];
             if (window.electronAPI && PosnicPro.printSettings && ['a4', 'a5', 'letter'].indexOf(requested) !== -1) {
                 // An A4 override must not silently send a sheet to the counter roll.

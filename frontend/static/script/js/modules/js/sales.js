@@ -9191,7 +9191,11 @@ PosnicPro.sales.recentMenu = {
  * resume = the existing hold route.
  */
 PosnicPro.sales.parkedMenu = {
-    printEnabled: function (value) { return value === true || value === 'true'; },
+    // A connected Bluetooth printer is the cashier's opt-in to print every paid sale.
+    printEnabled: function (value) {
+        return value === true || value === 'true' ||
+            !!(PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.isConnected());
+    },
     clearing: false,
     clearAll: function () {
         var menu = PosnicPro.sales.parkedMenu;

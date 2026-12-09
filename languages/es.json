@@ -5403,5 +5403,21 @@
   "lang_saved_variant_list": "Lista guardada",
   "lang_no_saved_variant_lists": "Sin listas guardadas (Inventario > Variantes)",
   "lang_barcode_auto_if_empty": "Automático si se deja vacío",
-  "lang_mobile_order_taking": "Tomar pedidos en celular"
+  "lang_mobile_order_taking": "Tomar pedidos en celular",
+  "lang_bt_printer": "Impresora Bluetooth",
+  "lang_bt_printer_paper": "Ancho de papel",
+  "lang_bt_printer_connect": "Conectar impresora",
+  "lang_bt_printer_test": "Imprimir prueba",
+  "lang_bt_printer_disconnect": "Desconectar",
+  "lang_bt_printer_connected_to": "Conectada a",
+  "lang_bt_printer_not_connected": "Sin impresora conectada",
+  "lang_bt_printer_unsupported": "Este navegador no puede usar impresoras Bluetooth. Usa Chrome o Edge con HTTPS.",
+  "lang_bt_printer_connecting": "Conectando...",
+  "lang_bt_printer_ready": "Impresora Bluetooth conectada. Las ventas cobradas se imprimirán automáticamente.",
+  "lang_bt_printer_connect_failed": "No se pudo conectar la impresora Bluetooth.",
+  "lang_bt_printer_render_timeout": "El ticket tardó demasiado en prepararse.",
+  "lang_bt_printer_busy": "La impresora Bluetooth aún está imprimiendo el ticket anterior.",
+  "lang_bt_printer_test_title": "Impresión de prueba",
+  "lang_bt_printer_test_body": "La impresora Bluetooth funciona correctamente.",
+  "lang_bt_printer_print_failed": "Falló la impresión por Bluetooth."
 }

@@ -962,6 +962,7 @@ PosnicPro = {
         _sets: {
             jspdf: ['script/lazy/jspdf2.js'],
             html2canvas: ['script/lazy/html2canvas.js'],
+            escpos: ['script/vendor/esc-pos-encoder/esc-pos-encoder.umd.js'],
             sortable: ['script/lazy/sortable.js'],
             summernote: ['script/lazy/summernote.js'],
             colorpicker: ['script/lazy/colorpicker.js'],

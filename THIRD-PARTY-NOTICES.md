@@ -122,6 +122,18 @@ cdnjs.cloudflare.com at run time, which meant the main application window
 executed a third party's script on every launch with no integrity check, and
 barcode printing did not work offline. It is vendored now, with its notice.
 
+## ESC/POS Encoder
+
+**Shipped as:** `frontend/static/script/vendor/esc-pos-encoder/`, copied by
+the frontend build into `frontend/public/script/vendor/esc-pos-encoder/`
+**Copyright:** © Niels Leenheer
+**Licence:** MIT — full text in `LICENSE` beside the file
+**Upstream:** <https://github.com/NielsLeenheer/EscPosEncoder>
+
+Turns a sale receipt image into ESC/POS raster commands for Bluetooth thermal
+printers connected from the web app's header. Loaded only when a receipt is
+sent to such a printer.
+
 ## Icon sets
 
 **Shipped as:** `frontend/static/style/icons/`

@@ -5214,5 +5214,21 @@
   "lang_saved_variant_list": "Saved list",
   "lang_no_saved_variant_lists": "No saved lists (Inventory > Variants)",
   "lang_barcode_auto_if_empty": "Automatic if left empty",
-  "lang_mobile_order_taking": "Take orders on phone"
+  "lang_mobile_order_taking": "Take orders on phone",
+  "lang_bt_printer": "Bluetooth printer",
+  "lang_bt_printer_paper": "Paper width",
+  "lang_bt_printer_connect": "Connect printer",
+  "lang_bt_printer_test": "Print test",
+  "lang_bt_printer_disconnect": "Disconnect",
+  "lang_bt_printer_connected_to": "Connected to",
+  "lang_bt_printer_not_connected": "No printer connected",
+  "lang_bt_printer_unsupported": "This browser cannot use Bluetooth printers. Use Chrome or Edge over HTTPS.",
+  "lang_bt_printer_connecting": "Connecting...",
+  "lang_bt_printer_ready": "Bluetooth printer connected. Paid sales will print automatically.",
+  "lang_bt_printer_connect_failed": "Could not connect the Bluetooth printer.",
+  "lang_bt_printer_render_timeout": "The receipt took too long to prepare.",
+  "lang_bt_printer_busy": "The Bluetooth printer is still printing the previous receipt.",
+  "lang_bt_printer_test_title": "Test print",
+  "lang_bt_printer_test_body": "The Bluetooth printer is working.",
+  "lang_bt_printer_print_failed": "Bluetooth printing failed."
 }

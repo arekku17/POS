@@ -200,6 +200,41 @@
                             } catch (e) { /* fail open */ }
                         })();
                     </script>
+                    <!-- Bluetooth receipt printer for this browser. Hidden by
+                         bluetooth-receipt.js where Web Bluetooth is missing
+                         (Safari, Firefox, plain HTTP, the desktop app). -->
+                    <li class="list-inline-item" id="bt_printer_li" style="display:none;">
+                        <div class="btprinterbar">
+                            <div class="dropdown" id="dropdown-bt-printer">
+                                <a class="infobar-icon" href="javascript:void(0)" role="button" id="bt_printer_btn"
+                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                    title="Bluetooth printer" data-t-title="lang_bt_printer"
+                                    aria-label="Bluetooth printer" data-t-aria-label="lang_bt_printer"
+                                    style="position:relative;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                    <span id="bt_printer_dot" aria-hidden="true"
+                                        style="position:absolute;right:2px;bottom:2px;width:8px;height:8px;border-radius:50%;background:#9e9e9e;border:1px solid #fff;"></span>
+                                </a>
+                                <div class="dropdown-menu dropdown-menu-right" aria-labelledby="bt_printer_btn"
+                                    style="min-width:250px;padding:8px 12px;">
+                                    <div class="notification-dropdown-title" style="padding:2px 0 6px;">
+                                        <h4 style="margin:0;"><lang class="lang_bt_printer">Bluetooth printer</lang></h4>
+                                    </div>
+                                    <p id="bt_printer_status" class="text-muted" style="font-size:12px;margin:0 0 8px;"></p>
+                                    <label for="bt_printer_paper" style="font-size:12px;margin-bottom:2px;"><lang class="lang_bt_printer_paper">Paper width</lang></label>
+                                    <select id="bt_printer_paper" class="form-control form-control-sm" style="margin-bottom:8px;" onclick="event.stopPropagation();">
+                                        <option value="58">58 mm</option>
+                                        <option value="80">80 mm</option>
+                                    </select>
+                                    <button type="button" class="btn btn-primary btn-sm btn-block" id="bt_printer_connect"><lang class="lang_bt_printer_connect">Connect printer</lang></button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm btn-block" id="bt_printer_test" style="display:none;"><lang class="lang_bt_printer_test">Print test</lang></button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm btn-block" id="bt_printer_disconnect" style="display:none;"><lang class="lang_bt_printer_disconnect">Disconnect</lang></button>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
                     <li class="list-inline-item" data-toggle="tooltip" title="Shortcut Keys" data-t-title="lang_shortcut_title" data-module="dashboard"
                         data-access="read">
                         <div class="offlinebar">
