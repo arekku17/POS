@@ -632,6 +632,21 @@ PosnicPro.themeManager = {
         } catch (e) { /* the page is themed either way */ }
     },
 
+    /*
+     * The phone pages (stock.html, order-taker.html) are standalone and do
+     * not carry this file or its stylesheet. Leave them the colours this page
+     * actually painted, so they follow the shop's theme and custom colours
+     * without a second copy of every preset.
+     */
+    rememberPalette: function(state) {
+        try {
+            var palette = this.resolveChrome(state);
+            var font = (window.getComputedStyle(document.documentElement).getPropertyValue('--theme-font-family') || '').trim();
+            if (font) palette.fontFamily = font;
+            localStorage.setItem('posnic_theme_palette', JSON.stringify(palette));
+        } catch (e) { /* the page is themed either way */ }
+    },
+
     applyTheme: function(settings) {
         var root = document.documentElement;
         var state = this.normalizeThemeState(settings);
@@ -644,6 +659,7 @@ PosnicPro.themeManager = {
             this.clearInlineThemeVariables();
             this.applyOverrides(state.overrides);
             this.syncWindowChrome(state);
+            this.rememberPalette(state);
             return;
         }
 
@@ -652,6 +668,7 @@ PosnicPro.themeManager = {
         this.clearInlineThemeVariables();
         this.applyOverrides(state.overrides);
         this.syncWindowChrome(state);
+        this.rememberPalette(state);
     },
 
     applyPreset: function(presetName) {
