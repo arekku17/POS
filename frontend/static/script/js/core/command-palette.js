@@ -59,6 +59,19 @@
       },
     },
     {
+      /* The phone stock page (stock.html) lives outside the dashboard router:
+         count, receive, write off and add products from a phone. */
+      name: 'Mobile inventory',
+      nameKey: 'lang_mobile_inventory',
+      keywords: 'phone mobile stock count scan barcode inventory inventario celular conteo escanear add product',
+      visible: function () {
+        return aclCan('item', 'read');
+      },
+      run: function () {
+        window.open('stock.html', '_blank', 'noopener');
+      },
+    },
+    {
       name: 'Clock In / Out',
       keywords: 'shift attendance tips',
       visible: function () {

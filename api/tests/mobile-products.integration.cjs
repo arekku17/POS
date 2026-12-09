@@ -103,6 +103,15 @@ test('changed replay, revoked permission and another branch are rejected', async
   req.user = { _id: user, usertype: 'employee', access: {} };
   await assert.rejects(products.create(req), { status: 403 });
 });
+test('a signed-in browser can create products with Mobile POS off; a handset cannot', async () => {
+  await db.collection('branches').updateOne({ _id: branch }, { $set: { module_mobile_pos_enable: false } });
+  const created = await products.create(req);
+  assert.equal(created.item.name, 'Milk 1 L');
+  req.handsetDevice = 'phone-1';
+  req.body.id = 'product-test-00002';
+  req.body.product.barcode = '8900000000002';
+  await assert.rejects(products.create(req), { status: 403 });
+});
 test('explicit zero and fractional opening are supported; whole units reject fractions', async () => {
   req.body.product.opening = 0;
   await products.create(req);

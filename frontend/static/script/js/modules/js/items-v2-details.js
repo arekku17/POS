@@ -290,7 +290,47 @@
         preview.style.background=checked('auto-tile')&&P.autoTile?P.autoTile(val('name')).color:val('tile-color');preview.style.color='white';
     }
     function reset() {if(el('stock-locations'))el('stock-locations').value='';if(el('selling-unit-rows'))el('selling-unit-rows').replaceChildren();['weightKg','lengthCm','widthCm','heightCm'].forEach(function(k){if(el('parcel-'+k))el('parcel-'+k).value='';});generation++;reading=0;photos=[];variants=[];signature='';el('variant-rows').replaceChildren();el('auto-tile').checked=true;photoPicker();P.itemTranslationsV2.reset();}
+    /*
+     * Saved lists from Inventory > Variants (e.g. "Size: 23, 24, 25").
+     * Picking one fills that axis's name and its comma-separated values, which
+     * the operator can still edit before pressing Generate.
+     */
+    var savedLists = [];
+    function savedListPickers() {
+        if (el('saved-variant1')) return;
+        var grid = el('variant-editor').querySelector('.iv2-grid');
+        var row = document.createElement('div'); row.className = 'iv2-grid'; row.id = 'iv2-saved-variants';
+        [1, 2].forEach(function (n) {
+            var wrap = document.createElement('div'), lab = document.createElement('label'), pick = document.createElement('select');
+            pick.id = 'iv2-saved-variant' + n; lab.htmlFor = pick.id;
+            lab.textContent = label('lang_saved_variant_list', 'Saved list') + (n === 2 ? ' 2' : '');
+            pick.addEventListener('change', function () {
+                var list = savedLists.find(function (v) { return String(v.id) === pick.value; });
+                if (!list) return;
+                var axis = el('axis' + n), values = el('values' + n);
+                axis.value = list.name;
+                values.value = (list.fields || []).map(function (f) { return typeof f === 'string' ? f : f.name; }).filter(Boolean).join(', ');
+                [axis, values].forEach(function (input) { input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
+            });
+            wrap.append(lab, pick); row.appendChild(wrap);
+        });
+        grid.insertAdjacentElement('beforebegin', row);
+    }
+    function loadSavedLists() {
+        savedListPickers();
+        P.get({ url: 'variants/getVariantsAjaxList', data: 'query=' }, function (r) {
+            savedLists = (r && (r.suggestions || (r.data && r.data.suggestions))) || [];
+            [1, 2].forEach(function (n) {
+                var pick = el('saved-variant' + n), first = document.createElement('option');
+                first.value = ''; first.textContent = savedLists.length ? label('lang_choose_a_variant', 'Choose a list') : label('lang_no_saved_variant_lists', 'No saved lists (Inventory > Variants)');
+                pick.replaceChildren(first);
+                savedLists.forEach(function (v) { var o = document.createElement('option'); o.value = String(v.id); o.textContent = v.name; pick.appendChild(o); });
+            });
+            el('saved-variants').hidden = !savedLists.length;
+        }, function () { if (el('saved-variants')) el('saved-variants').hidden = true; });
+    }
     function init() {
+        loadSavedLists();
         if (!document.getElementById('iv2-hsn-search-button')) {
             var searchButton = button('Find HSN / SAC code', openHsnSearch);
             searchButton.id = 'iv2-hsn-search-button';

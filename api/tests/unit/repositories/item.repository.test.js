@@ -390,9 +390,15 @@ describe('ItemRepository', () => {
       expect('open_price' in col.insertOne.mock.calls[0][0]).toBe(false);
     });
 
-    test('blank barcodes skip the uniqueness query entirely', async () => {
-      const noBarcode = { ...data, barcode_id: '' };
-      await repo.upsertItem(noBarcode, '', ctx);
+    test('a new item saved without a barcode gets a generated in-store EAN-13', async () => {
+      await repo.upsertItem({ ...data, barcode_id: '' }, '', ctx);
+      const saved = col.insertOne.mock.calls[0][0].barcode_id;
+      expect(saved).toMatch(/^20\d{11}$/);
+      expect(require('../../../src/utils/gtin').isValid(saved)).toBe(true);
+    });
+
+    test('a service saved without a barcode keeps none and skips the uniqueness query', async () => {
+      await repo.upsertItem({ ...data, barcode_id: '', item_kind: 'service' }, '', ctx);
       // No findOne carried the barcode $or filter (the other calls are the
       // identity check and the branch lookup - one shared mock collection).
       const barcodeQueries = col.findOne.mock.calls.filter(([f]) => f && f.$or);

@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a5de1">
+<meta name="robots" content="noindex">
+<title>Posnic · Inventario</title>
+<link rel="icon" href="static/images/icons-pwa/icon-192.png">
+<!--
+  Phone stock page. One self-contained screen for the people who walk the
+  shelves: find or scan an item, count it, receive it, write off damage, or
+  add a product that is not in the catalogue yet.
+
+  It holds no stock logic of its own. Every change goes through the Mobile
+  POS inventory API (/mobile/v1/inventory/operations prepare + confirm, and
+  /mobile/v1/products), the same server path the phone app uses, so branch
+  scope, permissions, approval policy, retry safety and stock logs are the
+  server's. Signed in with the normal web login cookie.
+-->
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2433;--muted:#6b7385;--line:#e3e7ef;--primary:#3a5de1;--primary-soft:#e8edfd;--ok:#1f9d55;--ok-soft:#e5f6ec;--warn:#c47f00;--warn-soft:#fff4dc;--bad:#d64545;--bad-soft:#fdeaea;--radius:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1f2b;--text:#eef1f7;--muted:#9aa3b5;--line:#2a3142;--primary:#6d8bff;--primary-soft:#232c48;--ok-soft:#173226;--warn-soft:#3a2f14;--bad-soft:#3d1c1c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--primary);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px}
+header h1{font-size:19px;margin:0;flex:1}
+header a{color:#fff;opacity:.9;font-size:14px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:6px 12px}
+main{padding:16px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.search{display:flex;gap:8px;position:sticky;top:64px;z-index:4;background:var(--bg);padding:4px 0 12px}
+.search input{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:17px}
+.icon-btn{width:52px;height:52px;flex:none;border:0;border-radius:14px;background:var(--primary);color:#fff;display:grid;place-items:center;cursor:pointer}
+.icon-btn svg{width:26px;height:26px}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:left;width:100%;cursor:pointer}
+.item:active{transform:scale(.99)}
+.item .info{flex:1;min-width:0}
+.item .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qty{min-width:64px;text-align:center;border-radius:12px;padding:8px 10px;font-weight:700;background:var(--ok-soft);color:var(--ok)}
+.qty.low{background:var(--warn-soft);color:var(--warn)}
+.qty.none{background:var(--bad-soft);color:var(--bad)}
+.qty.off{background:var(--line);color:var(--muted);font-weight:500;font-size:12px}
+.qty small{display:block;font-size:11px;font-weight:500;opacity:.8}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}
+.empty .btn{margin-top:16px}
+.btn{display:block;width:100%;min-height:54px;padding:10px 16px;border:0;border-radius:14px;background:var(--primary);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
+.btn.secondary{background:var(--primary-soft);color:var(--primary)}
+.btn:disabled{opacity:.55}
+.more{margin-top:12px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:13px;cursor:pointer}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-selected=true]{color:var(--primary);font-weight:600}
+form .field{margin-bottom:14px}
+form label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+form input,form select{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:17px}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.with-btn{display:flex;gap:8px}
+.with-btn input{flex:1;min-width:0}
+.check{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;font-size:16px}
+.check input{width:24px;height:24px;margin:0;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+h2{font-size:20px;margin:4px 0 16px}
+.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(10,14,25,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.grip{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h3{margin:0 0 2px;font-size:20px}
+.sheet .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.now{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.now b{font-size:22px}
+.modes{display:flex;background:var(--bg);border-radius:12px;padding:4px;gap:4px;margin-bottom:16px}
+.modes button{flex:1;border:0;background:none;border-radius:9px;padding:10px 4px;font-weight:600;color:var(--muted);cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--card);color:var(--primary);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.stepper{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.stepper button{width:64px;height:64px;border-radius:16px;border:0;background:var(--primary-soft);color:var(--primary);font-size:30px;font-weight:600;cursor:pointer}
+.stepper input{flex:1;min-width:0;height:64px;text-align:center;font-size:30px;font-weight:700;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.hint{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin-bottom:12px}
+.hint b{color:var(--text)}
+.reason{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);margin-bottom:14px;font-size:15px}
+.close{margin-top:10px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;max-width:600px;margin:0 auto;padding:14px 16px;border-radius:14px;color:#fff;background:#1d2433;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:up .18s ease-out}
+.toast.ok{background:var(--ok)}
+.toast.bad{background:var(--bad)}
+.toast.warn{background:var(--warn)}
+.scanner{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column}
+.scanner video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scanner .frame{position:absolute;left:12%;right:12%;top:32%;height:22%;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+.scanner .bar{padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:#000;color:#fff;text-align:center}
+.scanner .bar p{margin:0 0 12px;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;font-weight:600;color:var(--muted);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
+.variants{margin-bottom:14px}
+.vrow{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.vrow b{display:block;margin-bottom:8px}
+.vrow .row .field{margin-bottom:0}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-w="title">Inventario</h1>
+  <a href="dashboard.html#/inventorycounts" data-w="panel">Panel</a>
+</header>
+
+<main>
+  <!-- Sign-in prompt -->
+  <section id="view-login" hidden>
+    <div class="empty">
+      <p data-w="loginNeeded">Inicia sesión para usar el inventario.</p>
+      <a class="btn" href="login.html" style="line-height:54px;text-decoration:none" data-w="login">Iniciar sesión</a>
+      <p style="font-size:14px" data-w="loginBack">Después vuelve a esta página.</p>
+    </div>
+  </section>
+
+  <!-- Find / count -->
+  <section id="view-stock" hidden>
+    <div class="search">
+      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" data-wp="searchPh" placeholder="Buscar o escanear código">
+      <button class="icon-btn scan-only" id="scan-btn" type="button" aria-label="Escanear" data-wa="scan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      </button>
+    </div>
+    <div id="list" class="list"></div>
+    <button id="more" class="btn secondary more" type="button" hidden data-w="more">Ver más</button>
+  </section>
+
+  <!-- New product -->
+  <section id="view-new" hidden>
+    <h2 data-w="newTitle">Nuevo producto</h2>
+    <form id="new-form" novalidate autocomplete="off">
+      <div class="field"><label for="p-name" data-w="name">Nombre *</label><input id="p-name" maxlength="160" required></div>
+      <div class="field" id="barcode-field"><label for="p-barcode" data-w="barcode">Código de barras</label>
+        <div class="with-btn"><input id="p-barcode" maxlength="128" inputmode="numeric" data-wp="autoCode" placeholder="Automático si lo dejas vacío">
+          <button class="icon-btn scan-only" id="p-scan" type="button" aria-label="Escanear" data-wa="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
+        </div></div>
+      <div class="row">
+        <div class="field"><label for="p-price" data-w="price">Precio venta *</label><input id="p-price" inputmode="decimal" placeholder="0.00"></div>
+        <div class="field"><label for="p-cost" data-w="cost">Costo</label><input id="p-cost" inputmode="decimal" placeholder="0.00"></div>
+      </div>
+      <div class="field"><label for="p-category" data-w="category">Categoría</label><select id="p-category"></select></div>
+      <div class="row">
+        <div class="field"><label for="p-unit" data-w="unit">Unidad</label><select id="p-unit"></select></div>
+        <div class="field"><label for="p-tax" data-w="tax">Impuesto</label><select id="p-tax"></select></div>
+      </div>
+      <label class="check"><input id="p-tracked" type="checkbox" checked><span data-w="tracked">Controlar stock</span></label>
+      <div class="field" id="opening-field"><label for="p-opening" data-w="opening">Stock inicial</label><input id="p-opening" inputmode="decimal" placeholder="0"></div>
+      <label class="check"><input id="p-weighed" type="checkbox"><span data-w="weighed">Se vende por peso (acepta decimales)</span></label>
+      <label class="check"><input id="p-has-variants" type="checkbox"><span data-w="hasVariants">Tiene variantes (talla, color, sabor…)</span></label>
+      <div id="variants-box" class="card variants" hidden>
+        <div class="field"><label for="v-list" data-w="variantList">Lista de variantes</label><select id="v-list"></select></div>
+        <div class="field"><label for="v-axis" data-w="variantName">Variante</label><input id="v-axis" maxlength="60" data-wp="variantNamePh" placeholder="Ej. Talla"></div>
+        <label data-w="variantValues">Valores</label>
+        <div id="v-chips" class="chips"></div>
+        <div class="with-btn"><input id="v-new" maxlength="60" data-wp="addValuePh" placeholder="Agregar valor" enterkeyhint="done">
+          <button class="icon-btn" id="v-add" type="button" aria-label="+">+</button></div>
+        <p class="note" data-w="variantNote">Cada variante se guarda como un producto con su propio código de barras.</p>
+        <div id="v-rows"></div>
+      </div>
+      <button class="btn" id="p-save" type="submit" data-w="save">Guardar producto</button>
+    </form>
+  </section>
+
+  <div id="loading" class="spinner"></div>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" data-tab="stock" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
+    <span data-w="tabStock">Inventario</span></button>
+  <button type="button" data-tab="new" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+    <span data-w="tabNew">Nuevo</span></button>
+</nav>
+
+<script>
+(function () {
+  'use strict';
+  var API = location.protocol.indexOf('http') === 0 ? location.origin + '/' : 'http://localhost:5555/';
+
+  /* ------------------------------------------------------------ words --- */
+  var WORDS = {
+    es: {
+      title: 'Inventario', panel: 'Panel', loginNeeded: 'Inicia sesión para usar el inventario.', login: 'Iniciar sesión',
+      loginBack: 'Después vuelve a esta página.', searchPh: 'Buscar o escanear código', scan: 'Escanear', more: 'Ver más',
+      newTitle: 'Nuevo producto', name: 'Nombre *', barcode: 'Código de barras', price: 'Precio venta *', cost: 'Costo',
+      category: 'Categoría', unit: 'Unidad', tax: 'Impuesto', tracked: 'Controlar stock', opening: 'Stock inicial',
+      weighed: 'Se vende por peso (acepta decimales)', save: 'Guardar producto', tabStock: 'Inventario', tabNew: 'Nuevo',
+      none: 'Ninguna', noTax: 'Sin impuesto', piece: 'pieza', inStock: 'en stock', notTracked: 'Sin control',
+      noResults: 'No se encontró ningún producto.', noItems: 'Aún no hay productos.', createWith: 'Crear producto con código {code}',
+      create: 'Crear producto', current: 'Stock actual', count: 'Contar', receive: 'Entrada', damage: 'Merma',
+      countHint: 'Escribe cuántas unidades hay', diff: 'Diferencia: {d}', noChange: 'Sin cambios',
+      after: 'Quedará en {n}', saveChange: 'Guardar', cancel: 'Cancelar',
+      reasonCount: 'Conteo desde el celular', reasonReceive: 'Entrada de mercancía', reasonDamage: 'Producto dañado o perdido',
+      reasonPh: 'Motivo', saved: 'Stock actualizado: {name}', pending: 'Guardado. Un encargado debe aprobar el cambio.',
+      conflict: 'El stock cambió mientras contabas. Vuelve a contar.', created: 'Producto creado: {name}',
+      needName: 'Escribe el nombre del producto.', needPrice: 'Escribe un precio válido.', badQty: 'Escribe una cantidad válida.',
+      wholeQty: 'Este producto solo acepta cantidades enteras.', untracked: 'Este producto no controla stock. Actívalo desde el panel.',
+      noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras', close: 'Cerrar', network: 'Sin conexión con el servidor.',
+      noPermission: 'Tu usuario no tiene permiso para modificar productos.', price2: 'Precio {p}',
+      autoCode: 'Automático si lo dejas vacío', hasVariants: 'Tiene variantes (talla, color, sabor…)', variantList: 'Lista de variantes',
+      variantName: 'Variante', variantNamePh: 'Ej. Talla', variantValues: 'Valores', addValuePh: 'Agregar valor',
+      variantNote: 'Cada variante se guarda como un producto con su propio código de barras.', ownValues: 'Escribir mis propios valores',
+      noLists: 'Sin listas guardadas (Inventario > Variantes)', needTwo: 'Elige al menos dos valores de variante.',
+      needAxis: 'Escribe el nombre de la variante (ej. Talla).', familyCreated: 'Se crearon {n} variantes de {name}'
+    },
+    en: {
+      title: 'Stock', panel: 'Dashboard', loginNeeded: 'Sign in to use stock.', login: 'Sign in',
+      loginBack: 'Then come back to this page.', searchPh: 'Search or scan a code', scan: 'Scan', more: 'Show more',
+      newTitle: 'New product', name: 'Name *', barcode: 'Barcode', price: 'Selling price *', cost: 'Cost',
+      category: 'Category', unit: 'Unit', tax: 'Tax', tracked: 'Track stock', opening: 'Opening stock',
+      weighed: 'Sold by weight (allows decimals)', save: 'Save product', tabStock: 'Stock', tabNew: 'New',
+      none: 'None', noTax: 'No tax', piece: 'piece', inStock: 'in stock', notTracked: 'Not tracked',
+      noResults: 'No product found.', noItems: 'No products yet.', createWith: 'Create product with code {code}',
+      create: 'Create product', current: 'Current stock', count: 'Count', receive: 'Receive', damage: 'Damage',
+      countHint: 'Enter how many there are', diff: 'Difference: {d}', noChange: 'No change',
+      after: 'Will be {n}', saveChange: 'Save', cancel: 'Cancel',
+      reasonCount: 'Counted on phone', reasonReceive: 'Stock received', reasonDamage: 'Damaged or lost',
+      reasonPh: 'Reason', saved: 'Stock updated: {name}', pending: 'Saved. A manager must approve the change.',
+      conflict: 'Stock changed while you were counting. Count again.', created: 'Product created: {name}',
+      needName: 'Enter the product name.', needPrice: 'Enter a valid price.', badQty: 'Enter a valid quantity.',
+      wholeQty: 'This product only accepts whole quantities.', untracked: 'This product does not track stock. Turn it on from the dashboard.',
+      noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode', close: 'Close', network: 'Cannot reach the server.',
+      noPermission: 'Your user cannot change products.', price2: 'Price {p}',
+      autoCode: 'Automatic if left empty', hasVariants: 'Has variants (size, colour, flavour…)', variantList: 'Variant list',
+      variantName: 'Variant', variantNamePh: 'E.g. Size', variantValues: 'Values', addValuePh: 'Add value',
+      variantNote: 'Each variant is saved as its own product with its own barcode.', ownValues: 'Type my own values',
+      noLists: 'No saved lists (Inventory > Variants)', needTwo: 'Choose at least two variant values.',
+      needAxis: 'Enter the variant name (e.g. Size).', familyCreated: 'Created {n} variants of {name}'
+    }
+  };
+  var saved = (localStorage.getItem('language_code') || '').toLowerCase();
+  var lang = saved ? (saved.indexOf('es') === 0 ? 'es' : 'en') : ((navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en');
+  document.documentElement.lang = lang;
+  function t(key, vars) {
+    var s = WORDS[lang][key] || WORDS.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+  document.querySelectorAll('[data-w]').forEach(function (el) { el.textContent = t(el.getAttribute('data-w')); });
+  document.querySelectorAll('[data-wp]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-wp')); });
+  document.querySelectorAll('[data-wa]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-wa'))); });
+  document.title = 'Posnic · ' + t('title');
+
+  /* -------------------------------------------------------------- api --- */
+  var csrf = null, scope = null;
+  function ApiError(message, status) { this.message = message; this.status = status; }
+  function api(path, body) {
+    var headers = { 'Accept': 'application/json' };
+    var branch = localStorage.getItem('branch_id_set');
+    if (branch) headers['X-Branch-Id'] = branch;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      if (csrf) headers['X-XSRF-TOKEN'] = csrf;
+    }
+    return fetch(API + (path.charAt(0) === '/' ? path.slice(1) : 'mobile/v1/' + path), {
+      method: body === undefined ? 'GET' : 'POST',
+      credentials: 'include',
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).catch(function () { throw new ApiError(t('network'), 0); }).then(function (res) {
+      var token = res.headers.get('X-CSRF-TOKEN');
+      if (token) csrf = token;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401) { show('login'); throw new ApiError(t('loginNeeded'), 401); }
+        if (!res.ok || (data && data.status === false)) throw new ApiError((data && data.error && data.error.message) || (data && data.message) || t('network'), res.status);
+        if (data && data.shopId) scope = { shopId: data.shopId, branchId: data.branchId, staffId: data.staffId };
+        return data;
+      });
+    });
+  }
+  function requestId() {
+    var bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return 'web-' + Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  /* ----------------------------------------------------------- helpers --- */
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  var toastTimer;
+  function toast(message, kind) {
+    var old = document.querySelector('.toast');
+    if (old) old.remove();
+    var n = el('div', 'toast ' + (kind || ''), message);
+    n.setAttribute('role', 'status');
+    document.body.appendChild(n);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { n.remove(); }, 3600);
+  }
+  function num(text) {
+    var v = String(text == null ? '' : text).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(v)) return NaN;
+    return Number(v);
+  }
+  function fmtQty(milli) {
+    var v = milli / 1000;
+    return v.toLocaleString(lang, { maximumFractionDigits: 3 });
+  }
+  function fmtMoney(minor) {
+    return (minor / 100).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function isWeighed(item) { return item.quantityScale === 1000; }
+
+  /* ------------------------------------------------------------- views --- */
+  var current = 'stock';
+  function show(view) {
+    $('loading').hidden = true;
+    ['login', 'stock', 'new'].forEach(function (v) { $('view-' + v).hidden = v !== view; });
+    $('tabs').hidden = view === 'login';
+    if (view !== 'login') current = view;
+    document.querySelectorAll('#tabs button').forEach(function (b) {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === view));
+    });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var tab = b.getAttribute('data-tab');
+      show(tab);
+      if (tab === 'new') loadOptions();
+    });
+  });
+
+  /* ------------------------------------------------------------- list --- */
+  var query = '', next = null, seq = 0;
+  function search(q, append) {
+    query = q;
+    var mine = ++seq;
+    var params = 'kind=items&limit=25';
+    if (q) params += '&q=' + encodeURIComponent(q);
+    if (append && next) params += '&after=' + encodeURIComponent(next);
+    if (!append) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'spinner')); $('more').hidden = true; }
+    return api('inventory/catalogue?' + params).then(function (r) {
+      if (mine !== seq) return r;
+      render(r.rows || [], append);
+      next = r.next;
+      $('more').hidden = !next;
+      return r;
+    }).catch(function (e) {
+      if (mine !== seq || e.status === 401) return;
+      $('list').innerHTML = '';
+      $('list').appendChild(el('div', 'empty', e.message));
+    });
+  }
+  function qtyBadge(item) {
+    if (!item.tracked) return el('div', 'qty off', t('notTracked'));
+    var q = item.quantity == null ? 0 : item.quantity;
+    var cls = q <= 0 ? 'qty none' : (item.minimum && q / 1000 <= item.minimum ? 'qty low' : 'qty');
+    var b = el('div', cls, fmtQty(q));
+    b.appendChild(el('small', null, item.unit || t('inStock')));
+    return b;
+  }
+  function render(rows, append) {
+    var list = $('list');
+    if (!append) list.innerHTML = '';
+    rows.forEach(function (item) {
+      var row = el('button', 'item');
+      row.type = 'button';
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'name', item.name));
+      var meta = [item.barcode || item.sku, item.category].filter(Boolean).join(' · ');
+      info.appendChild(el('div', 'meta', meta || t('price2', { p: fmtMoney(item.price) })));
+      row.appendChild(info);
+      row.appendChild(qtyBadge(item));
+      row.addEventListener('click', function () { openItem(item); });
+      list.appendChild(row);
+    });
+    if (!append && !rows.length) {
+      var box = el('div', 'empty', query ? t('noResults') : t('noItems'));
+      var b = el('button', 'btn', query && /^\S+$/.test(query) && /\d/.test(query) ? t('createWith', { code: query }) : t('create'));
+      b.type = 'button';
+      b.addEventListener('click', function () { startNew(/\d/.test(query) && /^\S+$/.test(query) ? query : '', /\d/.test(query) ? '' : query); });
+      box.appendChild(b);
+      list.appendChild(box);
+    }
+  }
+  var typing;
+  $('q').addEventListener('input', function () {
+    clearTimeout(typing);
+    var v = this.value.trim();
+    typing = setTimeout(function () { search(v); }, 300);
+  });
+  $('q').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { clearTimeout(typing); search(this.value.trim()); this.blur(); }
+  });
+  $('more').addEventListener('click', function () { search(query, true); });
+
+  /* --------------------------------------------------------- item sheet --- */
+  function openItem(item) {
+    if (!item.tracked) { toast(t('untracked'), 'warn'); return; }
+    var weighed = isWeighed(item);
+    var have = item.quantity == null ? 0 : item.quantity;
+    var mode = 'count';
+    var bg = el('div', 'sheet-bg');
+    var sheet = el('div', 'sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(el('div', 'grip'));
+    sheet.appendChild(el('h3', null, item.name));
+    sheet.appendChild(el('div', 'sub', [item.barcode || item.sku, t('price2', { p: fmtMoney(item.price) })].filter(Boolean).join(' · ')));
+    var now = el('div', 'now');
+    now.appendChild(el('span', null, t('current')));
+    now.appendChild(el('b', null, fmtQty(have) + (item.unit ? ' ' + item.unit : '')));
+    sheet.appendChild(now);
+
+    var modes = el('div', 'modes');
+    var modeButtons = {};
+    ['count', 'receive', 'damage'].forEach(function (m) {
+      var b = el('button', null, t(m));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(m === mode));
+      b.addEventListener('click', function () { setMode(m); });
+      modeButtons[m] = b;
+      modes.appendChild(b);
+    });
+    sheet.appendChild(modes);
+
+    var stepper = el('div', 'stepper');
+    var minus = el('button', null, '−'); minus.type = 'button'; minus.setAttribute('aria-label', '-1');
+    var input = el('input'); input.inputMode = weighed ? 'decimal' : 'numeric';
+    var plus = el('button', null, '+'); plus.type = 'button'; plus.setAttribute('aria-label', '+1');
+    stepper.appendChild(minus); stepper.appendChild(input); stepper.appendChild(plus);
+    sheet.appendChild(stepper);
+    var hint = el('div', 'hint');
+    sheet.appendChild(hint);
+    var reason = el('input', 'reason');
+    reason.maxLength = 500;
+    reason.placeholder = t('reasonPh');
+    sheet.appendChild(reason);
+    var save = el('button', 'btn', t('saveChange')); save.type = 'button';
+    sheet.appendChild(save);
+    var cancel = el('button', 'btn secondary close', t('cancel')); cancel.type = 'button';
+    sheet.appendChild(cancel);
+    bg.appendChild(sheet);
+    document.body.appendChild(bg);
+
+    function setMode(m) {
+      mode = m;
+      Object.keys(modeButtons).forEach(function (k) { modeButtons[k].setAttribute('aria-pressed', String(k === m)); });
+      input.value = m === 'count' ? String(have / 1000) : '1';
+      reason.value = t(m === 'count' ? 'reasonCount' : m === 'receive' ? 'reasonReceive' : 'reasonDamage');
+      update();
+      if (m === 'count') { input.focus(); input.select(); }
+    }
+    function value() { return num(input.value); }
+    function update() {
+      var v = value();
+      hint.textContent = '';
+      if (!isFinite(v)) { hint.textContent = mode === 'count' ? t('countHint') : ''; return; }
+      var m = Math.round(v * 1000);
+      var text;
+      if (mode === 'count') {
+        var d = m - have;
+        text = d === 0 ? t('noChange') : t('diff', { d: (d > 0 ? '+' : '') + fmtQty(d) });
+      } else {
+        text = t('after', { n: fmtQty(mode === 'receive' ? have + m : have - m) });
+      }
+      hint.textContent = text;
+    }
+    input.addEventListener('input', update);
+    function step(by) {
+      var v = value();
+      if (!isFinite(v)) v = 0;
+      v = Math.max(0, Math.round((v + by) * 1000) / 1000);
+      input.value = String(v);
+      update();
+    }
+    minus.addEventListener('click', function () { step(-1); });
+    plus.addEventListener('click', function () { step(1); });
+    function close() { bg.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', esc);
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    cancel.addEventListener('click', close);
+
+    save.addEventListener('click', function () {
+      var v = value();
+      if (!isFinite(v) || v < 0 || (mode !== 'count' && v === 0)) { toast(t('badQty'), 'bad'); return; }
+      var milli = Math.round(v * 1000);
+      if (!weighed && milli % 1000) { toast(t('wholeQty'), 'bad'); return; }
+      var why = reason.value.trim() || t('reasonCount');
+      var line = { itemId: item.id, quantity: milli };
+      if (mode === 'count') line.revision = item.revision;
+      save.disabled = true;
+      api('inventory/operations', { id: requestId(), mode: mode, reason: why, scope: scope, lines: [line] })
+        .then(function (op) {
+          if (op.state === 'complete') return op;
+          return api('inventory/operations/' + op.operationId + '/confirm', { scope: scope }).catch(function (e) {
+            if (e.status === 403 && op.approvalRequired) return { state: 'pending' };
+            throw e;
+          });
+        })
+        .then(function (r) {
+          close();
+          if (r.state === 'complete') { toast(t('saved', { name: item.name }), 'ok'); if (navigator.vibrate) navigator.vibrate(40); }
+          else if (r.state === 'conflict') toast(t('conflict'), 'warn');
+          else toast(t('pending'), 'warn');
+          search(query);
+        })
+        .catch(function (e) {
+          save.disabled = false;
+          if (e.status === 409 && mode === 'count') { close(); toast(t('conflict'), 'warn'); search(query); return; }
+          if (e.status !== 401) toast(e.message, 'bad');
+        });
+    });
+    setMode('count');
+  }
+
+  /* ----------------------------------------------------------- scanner --- */
+  var canScan = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  document.querySelectorAll('.scan-only').forEach(function (b) { b.hidden = !canScan; });
+  function scan(done) {
+    var stream, stopped = false, detector;
+    var box = el('div', 'scanner');
+    var video = el('video'); video.setAttribute('playsinline', ''); video.muted = true;
+    box.appendChild(video);
+    box.appendChild(el('div', 'frame'));
+    var bar = el('div', 'bar');
+    bar.appendChild(el('p', null, t('scanHelp')));
+    var closeBtn = el('button', 'btn secondary', t('close')); closeBtn.type = 'button';
+    bar.appendChild(closeBtn);
+    box.appendChild(bar);
+    document.body.appendChild(box);
+    function stop() {
+      stopped = true;
+      if (stream) stream.getTracks().forEach(function (tr) { tr.stop(); });
+      box.remove();
+    }
+    closeBtn.addEventListener('click', stop);
+    BarcodeDetector.getSupportedFormats().then(function (formats) {
+      detector = new BarcodeDetector(formats && formats.length ? { formats: formats } : undefined);
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    }).then(function (s) {
+      stream = s;
+      if (stopped) { stop(); return; }
+      video.srcObject = s;
+      return video.play().then(loop);
+    }).catch(function () { stop(); toast(t('noCamera'), 'bad'); });
+    function loop() {
+      if (stopped) return;
+      detector.detect(video).then(function (codes) {
+        var hit = codes && codes.find(function (c) { return c.rawValue; });
+        if (hit) {
+          if (navigator.vibrate) navigator.vibrate(60);
+          stop();
+          done(hit.rawValue.trim());
+        } else setTimeout(loop, 180);
+      }).catch(function () { setTimeout(loop, 400); });
+    }
+  }
+  $('scan-btn').addEventListener('click', function () {
+    scan(function (code) {
+      $('q').value = code;
+      search(code).then(function (r) {
+        if (r && r.rows && r.rows.length === 1) openItem(r.rows[0]);
+      });
+    });
+  });
+  $('p-scan').addEventListener('click', function () { scan(function (code) { $('p-barcode').value = code; }); });
+
+  /* ------------------------------------------------------- new product --- */
+  var options = null, savedLists = [];
+  function fill(select, rows, emptyLabel, pick) {
+    select.innerHTML = '';
+    if (emptyLabel) { var o = el('option', null, emptyLabel); o.value = ''; select.appendChild(o); }
+    rows.forEach(function (r) { var o = el('option', null, r.label); o.value = r.value; select.appendChild(o); });
+    if (pick != null) select.value = pick;
+  }
+  function loadOptions() {
+    if (options) return Promise.resolve(options);
+    return api('products/options').then(function (r) {
+      options = r;
+      fill($('p-category'), r.categories.map(function (c) { return { value: c.id, label: c.name }; }), t('none'));
+      var units = r.units.map(function (u) { return u.name; }).filter(Boolean);
+      if (!units.length) units = [t('piece')];
+      fill($('p-unit'), units.map(function (u) { return { value: u, label: u }; }));
+      fill($('p-tax'), r.taxes.map(function (x) { return { value: x.id, label: x.name + ' (' + x.rate + '%)' }; }), t('noTax'));
+      $('p-tracked').checked = r.trackStock !== false;
+      syncTracked();
+      return api('/variants/getVariantsAjaxList?query=').catch(function () { return {}; });
+    }).then(function (v) {
+      savedLists = (v && (v.suggestions || (v.data && v.data.suggestions))) || [];
+      fill($('v-list'), savedLists.map(function (l) { return { value: l.id, label: l.name }; }), savedLists.length ? t('ownValues') : t('noLists'));
+      return options;
+    }).catch(function (e) {
+      if (e.status === 403) toast(t('noPermission'), 'bad');
+      else if (e.status !== 401) toast(e.message, 'bad');
+    });
+  }
+  function syncTracked() {
+    var family = $('p-has-variants').checked;
+    $('opening-field').hidden = !$('p-tracked').checked || family;
+    $('barcode-field').hidden = family;
+    $('variants-box').hidden = !family;
+    renderRows();
+  }
+  $('p-has-variants').addEventListener('change', syncTracked);
+
+  /* -------------------------------------------------------- variants --- */
+  var values = [];   // [{ name, on, price, qty }]
+  function setValues(names) {
+    var old = {};
+    values.forEach(function (v) { old[v.name.toLowerCase()] = v; });
+    values = [];
+    names.forEach(function (n) {
+      n = String(n || '').trim();
+      if (!n || values.some(function (v) { return v.name.toLowerCase() === n.toLowerCase(); })) return;
+      values.push(old[n.toLowerCase()] || { name: n, on: true, price: '', qty: '' });
+    });
+    renderChips();
+  }
+  function renderChips() {
+    var box = $('v-chips');
+    box.innerHTML = '';
+    values.forEach(function (v) {
+      var c = el('button', 'chip', v.name);
+      c.type = 'button';
+      c.setAttribute('aria-pressed', String(v.on));
+      c.addEventListener('click', function () { v.on = !v.on; renderChips(); });
+      box.appendChild(c);
+    });
+    renderRows();
+  }
+  function renderRows() {
+    var box = $('v-rows');
+    box.innerHTML = '';
+    if (!$('p-has-variants').checked) return;
+    var tracked = $('p-tracked').checked;
+    values.filter(function (v) { return v.on; }).forEach(function (v) {
+      var row = el('div', 'vrow');
+      row.appendChild(el('b', null, ($('p-name').value.trim() || '…') + ' / ' + v.name));
+      var grid = el('div', 'row');
+      [['price', 'price', $('p-price').value || '0.00'], ['qty', 'opening', '0']].forEach(function (f) {
+        if (f[0] === 'qty' && !tracked) return;
+        var field = el('div', 'field');
+        var lab = el('label', null, t(f[1]).replace(' *', ''));
+        var input = el('input');
+        input.inputMode = 'decimal';
+        input.placeholder = f[2];
+        input.value = v[f[0]];
+        input.addEventListener('input', function () { v[f[0]] = input.value; });
+        field.appendChild(lab); field.appendChild(input); grid.appendChild(field);
+      });
+      row.appendChild(grid);
+      box.appendChild(row);
+    });
+  }
+  $('v-list').addEventListener('change', function () {
+    var list = savedLists.find(function (l) { return String(l.id) === this.value; }, this);
+    if (!list) return;
+    $('v-axis').value = list.name;
+    setValues((list.fields || []).map(function (f) { return typeof f === 'string' ? f : f.name; }));
+  });
+  function addValue() {
+    var input = $('v-new');
+    var parts = input.value.split(',');
+    input.value = '';
+    setValues(values.map(function (v) { return v.name; }).concat(parts));
+  }
+  $('v-add').addEventListener('click', addValue);
+  $('v-new').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addValue(); } });
+  $('p-name').addEventListener('input', function () { if ($('p-has-variants').checked) renderRows(); });
+
+  function saveFamily(name, price, cost, tracked, weighed) {
+    var axis = $('v-axis').value.trim();
+    if (!axis) { toast(t('needAxis'), 'bad'); $('v-axis').focus(); return null; }
+    var chosen = values.filter(function (v) { return v.on; });
+    if (chosen.length < 2) { toast(t('needTwo'), 'bad'); return null; }
+    var cat = $('p-category'), tax = (options.taxes || []).find(function (x) { return x.id === $('p-tax').value; });
+    var items = [];
+    for (var i = 0; i < chosen.length; i++) {
+      var v = chosen[i];
+      var p = v.price.trim() ? num(v.price) : price;
+      var q = tracked && v.qty.trim() ? num(v.qty) : 0;
+      if (!isFinite(p)) { toast(t('needPrice') + ' (' + v.name + ')', 'bad'); return null; }
+      if (!isFinite(q) || (!weighed && q % 1)) { toast((isFinite(q) ? t('wholeQty') : t('badQty')) + ' (' + v.name + ')', 'bad'); return null; }
+      items.push({
+        name: name + ' / ' + v.name, variant_value: v.name,
+        selling_price: p, company_price: cost, mrp_price: 0,
+        available_quantity: q, inventory: tracked, negative_stock: false,
+        item_kind: 'product', unit: $('p-unit').value || t('piece'), unit_id: '',
+        category_id: cat.value, category_name: cat.value ? cat.options[cat.selectedIndex].textContent : '',
+        tax_id: tax ? tax.id : '', tax_name: tax ? tax.name : '', tax: tax ? tax.rate : 0, tax_type: 'inclusive',
+        barcode_id: '', sku_id: '', description: '', open_price: false, ecommerce: false,
+        item_weight_machine_based: weighed
+      });
+    }
+    return api('/items/createFamily', { variant_axis: axis, variant_parent_name: name, items: items }).then(function () {
+      toast(t('familyCreated', { n: items.length, name: name }), 'ok');
+      return name;
+    });
+  }
+  $('p-tracked').addEventListener('change', syncTracked);
+  function resetForm() {
+    $('new-form').reset();
+    values = [];
+    renderChips();
+    if (options) $('p-tracked').checked = options.trackStock !== false;
+    syncTracked();
+  }
+  function startNew(barcode, name) {
+    resetForm();
+    $('p-barcode').value = barcode || '';
+    $('p-name').value = name || '';
+    show('new');
+    loadOptions().then(function () { $('p-name').focus(); });
+  }
+  $('new-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('p-name').value.trim();
+    if (!name) { toast(t('needName'), 'bad'); $('p-name').focus(); return; }
+    var price = num($('p-price').value);
+    if (!isFinite(price)) { toast(t('needPrice'), 'bad'); $('p-price').focus(); return; }
+    var costText = $('p-cost').value.trim(), cost = costText ? num(costText) : 0;
+    if (!isFinite(cost)) { toast(t('needPrice'), 'bad'); $('p-cost').focus(); return; }
+    var tracked = $('p-tracked').checked, weighed = $('p-weighed').checked;
+    var openingText = $('p-opening').value.trim(), opening = null;
+    if (tracked && openingText) {
+      var o = num(openingText);
+      if (!isFinite(o)) { toast(t('badQty'), 'bad'); $('p-opening').focus(); return; }
+      opening = Math.round(o * 1000);
+      if (!weighed && opening % 1000) { toast(t('wholeQty'), 'bad'); $('p-opening').focus(); return; }
+    }
+    var btn = $('p-save');
+    if ($('p-has-variants').checked) {
+      var pending = saveFamily(name, price, cost, tracked, weighed);
+      if (!pending) return;
+      btn.disabled = true;
+      pending.then(function () {
+        btn.disabled = false;
+        resetForm();
+        show('stock');
+        $('q').value = name;
+        search(name);
+      }).catch(function (err) {
+        btn.disabled = false;
+        if (err.status === 403) toast(t('noPermission'), 'bad');
+        else if (err.status !== 401) toast(err.message, 'bad');
+      });
+      return;
+    }
+    btn.disabled = true;
+    loadOptions().then(function () {
+      return api('products', {
+        id: requestId(),
+        scope: scope,
+        product: {
+          name: name,
+          barcode: $('p-barcode').value.trim(),
+          unit: $('p-unit').value || t('piece'),
+          categoryId: $('p-category').value,
+          taxId: $('p-tax').value,
+          price: Math.round(price * 100),
+          cost: Math.round(cost * 100),
+          mrp: 0,
+          opening: opening,
+          tracked: tracked,
+          weighed: weighed,
+          taxInclusive: true,
+          available: true
+        }
+      });
+    }).then(function (r) {
+      btn.disabled = false;
+      if (!r) return;
+      toast(t('created', { name: name }) + (r.item.barcode ? ' · ' + r.item.barcode : ''), 'ok');
+      resetForm();
+      show('stock');
+      $('q').value = r.item.barcode || r.item.name;
+      search($('q').value);
+    }).catch(function (err) {
+      btn.disabled = false;
+      if (err.status === 403) toast(t('noPermission'), 'bad');
+      else if (err.status !== 401) toast(err.message, 'bad');
+    });
+  });
+
+  /* -------------------------------------------------------------- boot --- */
+  search('').then(function () { if ($('view-login').hidden) show('stock'); });
+})();
+</script>
+</body>
+</html>

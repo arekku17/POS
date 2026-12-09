@@ -1783,6 +1783,18 @@ class ItemRepository extends BaseModel {
         };
       }
 
+      // Every new item gets a barcode, so it can be scanned and labelled from
+      // day one. A service is never scanned off a shelf; it is left alone.
+      if (!id && !itemBarcodes.normalize(data.barcode_id) && data.item_kind !== 'service') {
+        data = {
+          ...data,
+          barcode_id: await itemBarcodes.generate(collection, {
+            branchId: branchObjectId,
+            licenseId: licenseObjectId,
+          }),
+        };
+      }
+
       // Check for existing item with same details
       const existingFilter = {
         'branch_access.branch_id': branchObjectId,

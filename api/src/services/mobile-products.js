@@ -15,7 +15,9 @@ const text = (value, max = 160) => {
   return value.trim();
 };
 async function access(req) {
-  const c = await mobile.context(req);
+  // A signed-in browser (the phone stock page) uses the same item permissions
+  // as the dashboard; only a paired handset needs the Mobile POS switch on.
+  const c = await mobile.context(req, Boolean(req.handsetDevice));
   if (!mobile.allowed(req.user, 'item', 'read') || !mobile.allowed(req.user, 'item', 'write'))
     mobile.fail('Item management permission is required.', 403);
   return c;
@@ -146,6 +148,12 @@ async function create(req, deps = {}) {
     if (saved && saved.mobile_creation?.fingerprint !== fingerprint)
       mobile.fail('This save was already used for different product details.', 409);
     if (!saved) {
+      // A product saved without a barcode gets one, as in the item form.
+      if (!product.barcode)
+        product.barcode = await barcodes.generate(collection, {
+          branchId: c.branchId,
+          licenseId: c.license,
+        });
       const clash = await barcodes.findConflict(collection, [product.barcode].filter(Boolean), {
         branchId: c.branchId,
         licenseId: c.license,

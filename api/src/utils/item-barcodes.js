@@ -69,7 +69,26 @@ async function withWriteLock(context, operation) {
   }
 }
 
+/*
+ * A barcode for a new item that came without one. EAN-13 in the GS1 "in-store"
+ * range (prefix 20): every scanner reads it, every label printer prints it,
+ * and no manufacturer's GTIN can ever start with it, so a generated code never
+ * collides with a real product the shop later receives. Random rather than a
+ * counter: independently offline tills cannot share a counter, and ten random
+ * digits are still checked against the branch before use.
+ */
+async function generate(collection, { branchId, licenseId } = {}) {
+  const { checkDigit } = require('./gtin');
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const body = '20' + String(require('crypto').randomInt(0, 1e10)).padStart(10, '0');
+    const code = body + checkDigit(body);
+    if (!(await findConflict(collection, [code], { branchId, licenseId }))) return code;
+  }
+  throw new Error('Could not generate a unique barcode. Please retry.');
+}
+
 module.exports = {
+  generate,
   normalize,
   codes,
   label,
