@@ -480,6 +480,7 @@ h2{font-size:20px;margin:4px 0 16px}
       item_id: item.item_id,
       name: itemName(item),
       price: price,
+      catalogue_price: Number(item.selling_price) || 0,
       open_price: item.open_price === true,
       qty: qty,
       unit: item.unit || '',
@@ -510,17 +511,18 @@ h2{font-size:20px;margin:4px 0 16px}
     if (line) sub.push(t('inCart', { n: fmtQty(line.qty) }));
     sheet.appendChild(el('div', 'sub', sub.join(' · ')));
 
-    var priceInput = null;
-    if (open) {
-      var pf = el('div', 'field');
-      pf.appendChild(el('label', null, t('openPrice')));
-      priceInput = el('input');
-      priceInput.inputMode = 'decimal';
-      priceInput.placeholder = '0.00';
-      priceInput.value = basePrice ? String(basePrice) : '';
-      pf.appendChild(priceInput);
-      sheet.appendChild(pf);
-    }
+    /* The catalogue price is the default; the employee may type another one
+       for this order. The server accepts a changed price only from a user
+       allowed to override prices. */
+    var pf = el('div', 'field');
+    pf.appendChild(el('label', null, open ? t('openPrice') : t('price')));
+    var priceInput = el('input');
+    priceInput.inputMode = 'decimal';
+    priceInput.placeholder = '0.00';
+    priceInput.value = basePrice ? String(basePrice) : '';
+    priceInput.addEventListener('focus', function () { this.select(); });
+    pf.appendChild(priceInput);
+    sheet.appendChild(pf);
 
     var stepper = el('div', 'stepper');
     var minus = el('button', null, '−'); minus.type = 'button'; minus.setAttribute('aria-label', '-1');
@@ -546,13 +548,13 @@ h2{font-size:20px;margin:4px 0 16px}
     document.body.appendChild(bg);
 
     input.value = String(line ? line.qty : 1);
-    function price() { return priceInput ? num(priceInput.value) : basePrice; }
+    function price() { return num(priceInput.value); }
     function update() {
       var q = num(input.value), p = price();
       hint.textContent = isFinite(q) && isFinite(p) && q > 0 ? money(q * p) : '';
     }
     input.addEventListener('input', update);
-    if (priceInput) priceInput.addEventListener('input', update);
+    priceInput.addEventListener('input', update);
     function step(by) {
       var v = num(input.value);
       if (!isFinite(v)) v = 0;
@@ -570,7 +572,7 @@ h2{font-size:20px;margin:4px 0 16px}
       var q = num(input.value);
       if (!isFinite(q) || q <= 0) { toast(t('badQty'), 'bad'); input.focus(); return; }
       var p = price();
-      if (!isFinite(p) || (open && p <= 0)) { toast(t('badPrice'), 'bad'); if (priceInput) priceInput.focus(); return; }
+      if (!isFinite(p) || p <= 0) { toast(t('badPrice'), 'bad'); priceInput.focus(); return; }
       if (!withinStock(line ? line.name : itemName(item), line ? lineLimit(line) : stockLimit(item), round3(q))) { input.focus(); return; }
       if (line) { line.qty = round3(q); line.price = p; }
       else cart.push(toLine(item, round3(q), p));
@@ -580,7 +582,7 @@ h2{font-size:20px;margin:4px 0 16px}
       refreshViews();
     });
     update();
-    (priceInput && !priceInput.value ? priceInput : input).focus();
+    (!priceInput.value ? priceInput : input).focus();
   }
   function refreshViews() {
     if (current === 'cart') renderCart();
@@ -632,7 +634,8 @@ h2{font-size:20px;margin:4px 0 16px}
     var notes = $('notes').value.trim();
     /* Only what the server cannot look up itself. Price, tax and totals are
        recomputed from the catalogue; a submitted price is sent only for an
-       open-price item, where the catalogue has none to give. */
+       open-price item, where the catalogue has none to give, or when the
+       employee typed a price other than the catalogue's. */
     var items = cart.map(function (l) {
       var line = {
         return: false,
@@ -646,7 +649,8 @@ h2{font-size:20px;margin:4px 0 16px}
         track_inventory: String(l.track_inventory),
         negative_stock: String(l.negative_stock)
       };
-      if (l.open_price) line.item_price_total = String(l.price);
+      var changed = typeof l.catalogue_price === 'number' && l.price !== l.catalogue_price;
+      if (l.open_price || changed) line.item_price_total = String(l.price);
       return line;
     });
     var total = cartTotal();
