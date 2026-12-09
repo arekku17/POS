@@ -295,8 +295,10 @@
             $('#rememberme').removeAttr('disabled', 'disabled');
         }
 
-        if (hasPosnicLoginContext()) {
-            window.location = 'dashboard.html#/dashboard';
+        // relogin=1: a phone page found the session expired. Ask again rather
+        // than bouncing straight back to it on a stale login marker.
+        if (hasPosnicLoginContext() && !/[?&]relogin=1(?:&|$)/.test(window.location.search)) {
+            window.location = PosnicPro.users.afterLoginUrl();
         }
 
         $('#forgotslide').click(function () {

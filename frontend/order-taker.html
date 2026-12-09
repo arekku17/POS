@@ -137,7 +137,7 @@ h2{font-size:20px;margin:4px 0 16px}
   <section id="view-login" hidden>
     <div class="empty">
       <p data-w="loginNeeded">Inicia sesión para tomar pedidos.</p>
-      <a class="btn" href="login.html" style="line-height:54px;text-decoration:none" data-w="login">Iniciar sesión</a>
+      <a class="btn" href="login.html?next=order-taker.html" style="line-height:54px;text-decoration:none" data-w="login">Iniciar sesión</a>
       <p style="font-size:14px" data-w="loginBack">Después vuelve a esta página.</p>
     </div>
   </section>
@@ -277,7 +277,12 @@ h2{font-size:20px;margin:4px 0 16px}
       var token = res.headers.get('X-CSRF-TOKEN');
       if (token) csrf = token;
       return res.json().catch(function () { return {}; }).then(function (data) {
-        if (res.status === 401) { show('login'); throw new ApiError(t('loginNeeded'), 401); }
+        if (res.status === 401) {
+          // Not signed in: go to the login page, which brings the user back here.
+          show('login');
+          location.replace('login.html?next=order-taker.html&relogin=1');
+          throw new ApiError(t('loginNeeded'), 401);
+        }
         if (res.status === 403) throw new ApiError(t('noPermission'), 403);
         if (!res.ok || (data && (data.status === false || data.type === 'error'))) {
           throw new ApiError((data && data.error && data.error.message) || (data && data.message) || t('network'), res.status);
