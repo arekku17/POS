@@ -4,6 +4,7 @@
         "dashboard": "dashboard.html",
         "login": "login.html",
         "stock": "stock.html",
+        "orderTaker": "order-taker.html",
         "customerview": "customerview.html",
         "customersearch": "customersearch.html",
         "customersMailPrint": "customersMailPrint.html",

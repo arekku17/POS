@@ -5213,5 +5213,6 @@
   "lang_yourselecteddetails_title": "Selected details will be deleted",
   "lang_saved_variant_list": "Saved list",
   "lang_no_saved_variant_lists": "No saved lists (Inventory > Variants)",
-  "lang_barcode_auto_if_empty": "Automatic if left empty"
+  "lang_barcode_auto_if_empty": "Automatic if left empty",
+  "lang_mobile_order_taking": "Take orders on phone"
 }

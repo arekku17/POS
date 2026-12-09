@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a5de1">
+<meta name="robots" content="noindex">
+<title>Posnic · Tomar pedido</title>
+<link rel="icon" href="static/images/icons-pwa/icon-192.png">
+<!--
+  Phone order-taking page. A floor employee finds or scans products, builds a
+  cart and saves it as a parked sale (sale_process 'Hold'). The cashier
+  resumes it from the Parked tab of the sale screen and collects payment there.
+
+  It takes no payment and holds no pricing logic. The cart goes to the same
+  POST /sales/hold the sale screen's Park button uses; the server prices every
+  line from the catalogue, computes tax and totals, and scopes the parked sale
+  to the branch, so every till in the branch sees it. Totals shown here are an
+  estimate for the employee. Signed in with the normal web login cookie.
+-->
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2433;--muted:#6b7385;--line:#e3e7ef;--primary:#3a5de1;--primary-soft:#e8edfd;--ok:#1f9d55;--ok-soft:#e5f6ec;--warn:#c47f00;--warn-soft:#fff4dc;--bad:#d64545;--bad-soft:#fdeaea;--radius:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1f2b;--text:#eef1f7;--muted:#9aa3b5;--line:#2a3142;--primary:#6d8bff;--primary-soft:#232c48;--ok-soft:#173226;--warn-soft:#3a2f14;--bad-soft:#3d1c1c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--primary);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px}
+header h1{font-size:19px;margin:0;flex:1}
+header a{color:#fff;opacity:.9;font-size:14px;text-decoration:none;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:6px 12px}
+main{padding:16px 16px calc(150px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.search{display:flex;gap:8px;position:sticky;top:64px;z-index:4;background:var(--bg);padding:4px 0 12px}
+.search input{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:17px}
+.icon-btn{width:52px;height:52px;flex:none;border:0;border-radius:14px;background:var(--primary);color:#fff;display:grid;place-items:center;cursor:pointer}
+.icon-btn svg{width:26px;height:26px}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:left;width:100%;cursor:pointer}
+.item:active{transform:scale(.99)}
+.item .info{flex:1;min-width:0}
+.item .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price{font-weight:700;white-space:nowrap}
+.badge{min-width:34px;height:34px;border-radius:17px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;padding:0 8px}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}
+.btn{display:block;width:100%;min-height:54px;padding:10px 16px;border:0;border-radius:14px;background:var(--primary);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
+.btn.secondary{background:var(--primary-soft);color:var(--primary)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn:disabled{opacity:.55}
+.more{margin-top:12px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:13px;cursor:pointer;position:relative}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-selected=true]{color:var(--primary);font-weight:600}
+nav.tabs .count{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.cartbar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:6;padding:0 16px 10px;max-width:640px;margin:0 auto}
+.cartbar .btn{display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 20px rgba(58,93,225,.35)}
+h2{font-size:20px;margin:4px 0 16px}
+.line{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.line .info{flex:1;min-width:0}
+.line .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.line .meta{color:var(--muted);font-size:13px}
+.mini{display:flex;align-items:center;gap:6px}
+.mini button{width:40px;height:40px;border-radius:12px;border:0;background:var(--primary-soft);color:var(--primary);font-size:22px;font-weight:600;cursor:pointer}
+.mini span{min-width:36px;text-align:center;font-weight:700}
+.field{margin:14px 0}
+.field label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card);font-size:17px}
+.field input{height:52px}
+.field textarea{min-height:80px;resize:vertical}
+.totals{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:14px 0}
+.totals .row{display:flex;justify-content:space-between;align-items:baseline}
+.totals b{font-size:24px}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.stack{display:flex;flex-direction:column;gap:10px}
+.parked{display:flex;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.parked .who{font-weight:600}
+.parked .meta{color:var(--muted);font-size:13px}
+.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(10,14,25,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.grip{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h3{margin:0 0 2px;font-size:20px}
+.sheet .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.stepper{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.stepper button{width:64px;height:64px;border-radius:16px;border:0;background:var(--primary-soft);color:var(--primary);font-size:30px;font-weight:600;cursor:pointer}
+.stepper input{flex:1;min-width:0;height:64px;text-align:center;font-size:30px;font-weight:700;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.hint{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin-bottom:12px}
+.close{margin-top:10px}
+.done{text-align:center;padding:24px 8px}
+.done .big{font-size:40px;font-weight:800;color:var(--ok);margin:6px 0 4px;letter-spacing:.5px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;max-width:600px;margin:0 auto;padding:14px 16px;border-radius:14px;color:#fff;background:#1d2433;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:up .18s ease-out}
+.toast.ok{background:var(--ok)}
+.toast.bad{background:var(--bad)}
+.toast.warn{background:var(--warn)}
+.scanner{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column}
+.scanner video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scanner .frame{position:absolute;left:12%;right:12%;top:32%;height:22%;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+.scanner .bar{padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:#000;color:#fff;text-align:center}
+.scanner .bar p{margin:0 0 12px;opacity:.85}
+.spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-w="title">Tomar pedido</h1>
+  <a href="dashboard.html#/sales/new" data-w="panel">Caja</a>
+</header>
+
+<main>
+  <section id="view-login" hidden>
+    <div class="empty">
+      <p data-w="loginNeeded">Inicia sesión para tomar pedidos.</p>
+      <a class="btn" href="login.html" style="line-height:54px;text-decoration:none" data-w="login">Iniciar sesión</a>
+      <p style="font-size:14px" data-w="loginBack">Después vuelve a esta página.</p>
+    </div>
+  </section>
+
+  <!-- Products -->
+  <section id="view-products" hidden>
+    <div class="search">
+      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" data-wp="searchPh" placeholder="Buscar o escanear código">
+      <button class="icon-btn scan-only" id="scan-btn" type="button" aria-label="Escanear" data-wa="scan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      </button>
+    </div>
+    <div id="list" class="list"></div>
+    <button id="more" class="btn secondary more" type="button" hidden data-w="more">Ver más</button>
+  </section>
+
+  <!-- Cart -->
+  <section id="view-cart" hidden>
+    <h2 data-w="cartTitle">Pedido</h2>
+    <div id="cart-empty" class="empty" data-w="cartEmpty">El pedido está vacío. Agrega productos.</div>
+    <div id="cart-body">
+      <div id="lines" class="stack"></div>
+      <div class="totals">
+        <div class="row"><span data-w="estTotal">Total estimado</span><b id="total">0.00</b></div>
+        <p class="note" data-w="estNote">La caja confirma precios, impuestos y descuentos al cobrar.</p>
+      </div>
+      <div class="field"><label for="customer" data-w="customer">Cliente o referencia</label>
+        <input id="customer" maxlength="200" autocomplete="off" data-wp="customerPh" placeholder="Ej. Juan, ticket 12"></div>
+      <div class="field"><label for="notes" data-w="notes">Notas para caja</label>
+        <textarea id="notes" maxlength="500" data-wp="notesPh" placeholder="Opcional"></textarea></div>
+      <button class="btn" id="park" type="button" data-w="park">Enviar a caja</button>
+      <button class="btn danger close" id="clear" type="button" data-w="clear">Vaciar pedido</button>
+    </div>
+  </section>
+
+  <!-- Waiting at the till -->
+  <section id="view-waiting" hidden>
+    <h2 data-w="waitingTitle">En espera en caja</h2>
+    <div id="waiting" class="stack"></div>
+    <button class="btn secondary more" id="refresh" type="button" data-w="refresh">Actualizar</button>
+  </section>
+
+  <div id="loading" class="spinner"></div>
+</main>
+
+<div class="cartbar" id="cartbar" hidden>
+  <button class="btn" type="button" id="cartbar-btn"><span id="cartbar-count"></span><span id="cartbar-total"></span></button>
+</div>
+
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" data-tab="products" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
+    <span data-w="tabProducts">Productos</span></button>
+  <button type="button" data-tab="cart" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/></svg>
+    <span data-w="tabCart">Pedido</span><span class="count" id="tab-count" hidden></span></button>
+  <button type="button" data-tab="waiting" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>
+    <span data-w="tabWaiting">En espera</span></button>
+</nav>
+
+<script>
+(function () {
+  'use strict';
+  var API = location.protocol.indexOf('http') === 0 ? location.origin + '/' : 'http://localhost:5555/';
+  var CART_KEY = 'posnic_order_taker_cart';
+
+  /* ------------------------------------------------------------ words --- */
+  var WORDS = {
+    es: {
+      title: 'Tomar pedido', panel: 'Caja', loginNeeded: 'Inicia sesión para tomar pedidos.', login: 'Iniciar sesión',
+      loginBack: 'Después vuelve a esta página.', searchPh: 'Buscar o escanear código', scan: 'Escanear', more: 'Ver más',
+      cartTitle: 'Pedido', cartEmpty: 'El pedido está vacío. Agrega productos.', estTotal: 'Total estimado',
+      estNote: 'La caja confirma precios, impuestos y descuentos al cobrar.', customer: 'Cliente o referencia',
+      customerPh: 'Ej. Juan, ticket 12', notes: 'Notas para caja', notesPh: 'Opcional', park: 'Enviar a caja',
+      clear: 'Vaciar pedido', waitingTitle: 'En espera en caja', refresh: 'Actualizar', tabProducts: 'Productos',
+      tabCart: 'Pedido', tabWaiting: 'En espera', noResults: 'No se encontró ningún producto.', noItems: 'Aún no hay productos.',
+      items: '{n} productos', item1: '1 producto', viewCart: 'Ver pedido', add: 'Agregar al pedido', update: 'Actualizar pedido',
+      remove: 'Quitar', cancel: 'Cancelar', inCart: '{n} en el pedido', added: 'Agregado: {name}', price: 'Precio',
+      openPrice: 'Escribe el precio de venta', badQty: 'Escribe una cantidad válida.', badPrice: 'Escribe un precio válido.',
+      stock: 'Stock {n}', noStock: 'Sin stock', walkIn: 'Mostrador', parkedOk: 'Pedido enviado a caja',
+      parkedSub: 'Pide al cliente que pase a caja y diga:', parkedRef: 'Folio', newOrder: 'Nuevo pedido',
+      confirmClear: '¿Vaciar el pedido?', noWaiting: 'No hay pedidos en espera.', waited: 'hace {n} min', justNow: 'ahora',
+      waitedH: 'hace {n} h', noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras', close: 'Cerrar',
+      network: 'Sin conexión con el servidor.', noPermission: 'Tu usuario no tiene permiso para registrar ventas.',
+      notFound: 'No hay ningún producto con el código {code}.', byPhone: 'Tomado en celular'
+    },
+    en: {
+      title: 'Take order', panel: 'Till', loginNeeded: 'Sign in to take orders.', login: 'Sign in',
+      loginBack: 'Then come back to this page.', searchPh: 'Search or scan a code', scan: 'Scan', more: 'Show more',
+      cartTitle: 'Order', cartEmpty: 'The order is empty. Add products.', estTotal: 'Estimated total',
+      estNote: 'The till confirms prices, tax and discounts at checkout.', customer: 'Customer or reference',
+      customerPh: 'E.g. John, ticket 12', notes: 'Notes for the till', notesPh: 'Optional', park: 'Send to till',
+      clear: 'Clear order', waitingTitle: 'Waiting at the till', refresh: 'Refresh', tabProducts: 'Products',
+      tabCart: 'Order', tabWaiting: 'Waiting', noResults: 'No product found.', noItems: 'No products yet.',
+      items: '{n} items', item1: '1 item', viewCart: 'View order', add: 'Add to order', update: 'Update order',
+      remove: 'Remove', cancel: 'Cancel', inCart: '{n} in the order', added: 'Added: {name}', price: 'Price',
+      openPrice: 'Enter the selling price', badQty: 'Enter a valid quantity.', badPrice: 'Enter a valid price.',
+      stock: 'Stock {n}', noStock: 'Out of stock', walkIn: 'Walk-in', parkedOk: 'Order sent to the till',
+      parkedSub: 'Ask the customer to go to the till and give:', parkedRef: 'Reference', newOrder: 'New order',
+      confirmClear: 'Clear the order?', noWaiting: 'Nothing is waiting.', waited: '{n} min ago', justNow: 'just now',
+      waitedH: '{n} h ago', noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode', close: 'Close',
+      network: 'Cannot reach the server.', noPermission: 'Your user cannot record sales.',
+      notFound: 'No product has the code {code}.', byPhone: 'Taken on phone'
+    }
+  };
+  var saved = (localStorage.getItem('language_code') || '').toLowerCase();
+  var lang = saved ? (saved.indexOf('es') === 0 ? 'es' : 'en') : ((navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en');
+  document.documentElement.lang = lang;
+  function t(key, vars) {
+    var s = WORDS[lang][key] || WORDS.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+  document.querySelectorAll('[data-w]').forEach(function (el) { el.textContent = t(el.getAttribute('data-w')); });
+  document.querySelectorAll('[data-wp]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-wp')); });
+  document.querySelectorAll('[data-wa]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-wa'))); });
+  document.title = 'Posnic · ' + t('title');
+
+  /* -------------------------------------------------------------- api --- */
+  var csrf = null;
+  function ApiError(message, status) { this.message = message; this.status = status; }
+  function api(path, body) {
+    var headers = { 'Accept': 'application/json' };
+    var branch = localStorage.getItem('branch_id_set');
+    if (branch) headers['X-Branch-Id'] = branch;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      if (csrf) headers['X-XSRF-TOKEN'] = csrf;
+    }
+    return fetch(API + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      credentials: 'include',
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).catch(function () { throw new ApiError(t('network'), 0); }).then(function (res) {
+      var token = res.headers.get('X-CSRF-TOKEN');
+      if (token) csrf = token;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401) { show('login'); throw new ApiError(t('loginNeeded'), 401); }
+        if (res.status === 403) throw new ApiError(t('noPermission'), 403);
+        if (!res.ok || (data && (data.status === false || data.type === 'error'))) {
+          throw new ApiError((data && data.error && data.error.message) || (data && data.message) || t('network'), res.status);
+        }
+        return data;
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------- helpers --- */
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  var toastTimer;
+  function toast(message, kind) {
+    var old = document.querySelector('.toast');
+    if (old) old.remove();
+    var n = el('div', 'toast ' + (kind || ''), message);
+    n.setAttribute('role', 'status');
+    document.body.appendChild(n);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { n.remove(); }, 3000);
+  }
+  function num(text) {
+    var v = String(text == null ? '' : text).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(v)) return NaN;
+    return Number(v);
+  }
+  function round3(v) { return Math.round(v * 1000) / 1000; }
+  var currency = localStorage.getItem('currencySign') || '';
+  function money(v) {
+    var s = (Number(v) || 0).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return currency ? currency + ' ' + s : s;
+  }
+  function fmtQty(v) { return (Number(v) || 0).toLocaleString(lang, { maximumFractionDigits: 3 }); }
+
+  /* -------------------------------------------------------------- cart --- */
+  /* Kept in localStorage so a reload, a lock screen or a lost connection does
+     not lose an order half taken. Cleared only once the till has it. */
+  var cart = [];
+  try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]') || []; } catch (e) { cart = []; }
+  if (!Array.isArray(cart)) cart = [];
+  function persist() {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    renderCartBadges();
+  }
+  function lineFor(id) { return cart.find(function (l) { return l.item_id === id; }); }
+  function lineTotal(l) { return l.price * l.qty; }
+  function cartTotal() { return cart.reduce(function (s, l) { return s + lineTotal(l); }, 0); }
+  function cartCount() { return cart.length; }
+  function renderCartBadges() {
+    var n = cartCount();
+    $('tab-count').hidden = !n;
+    $('tab-count').textContent = String(n);
+    $('cartbar').hidden = !n || current !== 'products';
+    $('cartbar-count').textContent = t('viewCart') + ' · ' + (n === 1 ? t('item1') : t('items', { n: n }));
+    $('cartbar-total').textContent = money(cartTotal());
+  }
+
+  /* ------------------------------------------------------------- views --- */
+  var current = 'products';
+  function show(view) {
+    $('loading').hidden = true;
+    ['login', 'products', 'cart', 'waiting'].forEach(function (v) { $('view-' + v).hidden = v !== view; });
+    $('tabs').hidden = view === 'login';
+    if (view !== 'login') current = view;
+    document.querySelectorAll('#tabs button').forEach(function (b) {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === view));
+    });
+    if (view === 'cart') renderCart();
+    if (view === 'waiting') loadWaiting();
+    renderCartBadges();
+    if (view === 'login') $('cartbar').hidden = true;
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.addEventListener('click', function () { show(b.getAttribute('data-tab')); });
+  });
+  $('cartbar-btn').addEventListener('click', function () { show('cart'); });
+
+  /* ---------------------------------------------------------- products --- */
+  var query = '', limit = 30, seq = 0;
+  function search(q, more) {
+    query = q;
+    limit = more ? limit + 30 : 30;
+    var mine = ++seq;
+    if (!more) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'spinner')); $('more').hidden = true; }
+    var params = 'query=' + encodeURIComponent(q) + '&limit=' + limit;
+    return api('items/getOnlineItemsAjaxList?' + params).then(function (r) {
+      var rows = (r && r.suggestions) || [];
+      if (mine === seq) {
+        render(rows);
+        // the endpoint caps a page at 50 and has no cursor: offer more only
+        // while a larger page can still return more rows
+        $('more').hidden = rows.length < limit || limit >= 50;
+      }
+      return rows;
+    }).catch(function (e) {
+      if (mine !== seq || e.status === 401) return [];
+      $('list').innerHTML = '';
+      $('list').appendChild(el('div', 'empty', e.status === 404 ? (query ? t('noResults') : t('noItems')) : e.message));
+      return [];
+    });
+  }
+  function itemName(item) { return item.item_name || item.name || ''; }
+  function render(rows) {
+    var list = $('list');
+    list.innerHTML = '';
+    rows.forEach(function (item) {
+      var row = el('button', 'item');
+      row.type = 'button';
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'name', itemName(item)));
+      var meta = [item.barcode_id || item.itemid, item.category_name];
+      if (item.track_inventory === true || item.track_inventory === 'true') {
+        var q = Number(item.available_quantity) || 0;
+        meta.push(q > 0 ? t('stock', { n: fmtQty(q) }) : t('noStock'));
+      }
+      info.appendChild(el('div', 'meta', meta.filter(Boolean).join(' · ')));
+      row.appendChild(info);
+      var line = lineFor(item.item_id);
+      if (line) row.appendChild(el('div', 'badge', fmtQty(line.qty)));
+      row.appendChild(el('div', 'price', item.open_price && !Number(item.selling_price) ? '—' : money(item.selling_price)));
+      row.addEventListener('click', function () { openItem(item); });
+      list.appendChild(row);
+    });
+    if (!rows.length) list.appendChild(el('div', 'empty', query ? t('noResults') : t('noItems')));
+  }
+  var typing;
+  $('q').addEventListener('input', function () {
+    clearTimeout(typing);
+    var v = this.value.trim();
+    typing = setTimeout(function () { search(v); }, 300);
+  });
+  $('q').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { clearTimeout(typing); byCode(this.value.trim()); this.blur(); }
+  });
+  $('more').addEventListener('click', function () { search(query, true); });
+
+  /* A scanned or typed code: exact barcode first, so one beep adds one item. */
+  function byCode(code) {
+    if (!code) { search(''); return; }
+    api('items/getOnlineItemsAjaxList?type=barcode&query=' + encodeURIComponent(code)).then(function (r) {
+      var rows = (r && r.suggestions) || [];
+      if (rows.length === 1) {
+        $('q').value = '';
+        search('');
+        if (rows[0].open_price) openItem(rows[0]);
+        else addOne(rows[0]);
+      } else if (rows.length > 1) {
+        render(rows);
+      } else {
+        search(code);
+      }
+    }).catch(function (e) {
+      if (e.status === 404) search(code);
+      else if (e.status !== 401) toast(e.message, 'bad');
+    });
+  }
+  function addOne(item) {
+    var line = lineFor(item.item_id);
+    if (line) line.qty = round3(line.qty + 1);
+    else cart.push(toLine(item, 1, Number(item.selling_price) || 0));
+    persist();
+    if (navigator.vibrate) navigator.vibrate(40);
+    toast(t('added', { name: itemName(item) }), 'ok');
+  }
+  function toLine(item, qty, price) {
+    return {
+      item_id: item.item_id,
+      name: itemName(item),
+      price: price,
+      open_price: item.open_price === true,
+      qty: qty,
+      unit: item.unit || '',
+      barcode_id: item.barcode_id || '',
+      category_id: item.category_id || '',
+      category_name: item.category_name || '',
+      tax: item.tax || 0,
+      tax_type: item.tax_type || '',
+      track_inventory: item.track_inventory === true || item.track_inventory === 'true',
+      negative_stock: item.negative_stock === true || item.negative_stock === 'true'
+    };
+  }
+
+  /* -------------------------------------------------------- item sheet --- */
+  function openItem(item, existing) {
+    var line = existing || lineFor(item.item_id);
+    var bg = el('div', 'sheet-bg');
+    var sheet = el('div', 'sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(el('div', 'grip'));
+    sheet.appendChild(el('h3', null, line ? line.name : itemName(item)));
+    var open = line ? line.open_price : item.open_price === true;
+    var basePrice = line ? line.price : Number(item.selling_price) || 0;
+    var sub = [];
+    if (!open) sub.push(money(basePrice) + (item && item.unit ? ' / ' + item.unit : ''));
+    if (line) sub.push(t('inCart', { n: fmtQty(line.qty) }));
+    sheet.appendChild(el('div', 'sub', sub.join(' · ')));
+
+    var priceInput = null;
+    if (open) {
+      var pf = el('div', 'field');
+      pf.appendChild(el('label', null, t('openPrice')));
+      priceInput = el('input');
+      priceInput.inputMode = 'decimal';
+      priceInput.placeholder = '0.00';
+      priceInput.value = basePrice ? String(basePrice) : '';
+      pf.appendChild(priceInput);
+      sheet.appendChild(pf);
+    }
+
+    var stepper = el('div', 'stepper');
+    var minus = el('button', null, '−'); minus.type = 'button'; minus.setAttribute('aria-label', '-1');
+    var input = el('input'); input.inputMode = 'decimal';
+    var plus = el('button', null, '+'); plus.type = 'button'; plus.setAttribute('aria-label', '+1');
+    stepper.appendChild(minus); stepper.appendChild(input); stepper.appendChild(plus);
+    sheet.appendChild(stepper);
+    var hint = el('div', 'hint');
+    sheet.appendChild(hint);
+    var save = el('button', 'btn', line ? t('update') : t('add')); save.type = 'button';
+    sheet.appendChild(save);
+    if (line) {
+      var del = el('button', 'btn danger close', t('remove')); del.type = 'button';
+      sheet.appendChild(del);
+      del.addEventListener('click', function () {
+        cart = cart.filter(function (l) { return l !== line; });
+        persist(); close(); refreshViews();
+      });
+    }
+    var cancel = el('button', 'btn secondary close', t('cancel')); cancel.type = 'button';
+    sheet.appendChild(cancel);
+    bg.appendChild(sheet);
+    document.body.appendChild(bg);
+
+    input.value = String(line ? line.qty : 1);
+    function price() { return priceInput ? num(priceInput.value) : basePrice; }
+    function update() {
+      var q = num(input.value), p = price();
+      hint.textContent = isFinite(q) && isFinite(p) && q > 0 ? money(q * p) : '';
+    }
+    input.addEventListener('input', update);
+    if (priceInput) priceInput.addEventListener('input', update);
+    function step(by) {
+      var v = num(input.value);
+      if (!isFinite(v)) v = 0;
+      input.value = String(Math.max(1, round3(v + by)));
+      update();
+    }
+    minus.addEventListener('click', function () { step(-1); });
+    plus.addEventListener('click', function () { step(1); });
+    function close() { bg.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', esc);
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    cancel.addEventListener('click', close);
+    save.addEventListener('click', function () {
+      var q = num(input.value);
+      if (!isFinite(q) || q <= 0) { toast(t('badQty'), 'bad'); input.focus(); return; }
+      var p = price();
+      if (!isFinite(p) || (open && p <= 0)) { toast(t('badPrice'), 'bad'); if (priceInput) priceInput.focus(); return; }
+      if (line) { line.qty = round3(q); line.price = p; }
+      else cart.push(toLine(item, round3(q), p));
+      persist();
+      close();
+      if (navigator.vibrate) navigator.vibrate(40);
+      refreshViews();
+    });
+    update();
+    (priceInput && !priceInput.value ? priceInput : input).focus();
+  }
+  function refreshViews() {
+    if (current === 'cart') renderCart();
+    if (current === 'products') search(query);
+  }
+
+  /* --------------------------------------------------------- cart view --- */
+  function renderCart() {
+    var box = $('lines');
+    box.innerHTML = '';
+    $('cart-empty').hidden = cart.length > 0;
+    $('cart-body').hidden = cart.length === 0;
+    cart.forEach(function (l) {
+      var row = el('div', 'line');
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'name', l.name));
+      info.appendChild(el('div', 'meta', money(l.price) + ' · ' + money(lineTotal(l))));
+      info.addEventListener('click', function () { openItem(null, l); });
+      row.appendChild(info);
+      var mini = el('div', 'mini');
+      var minus = el('button', null, '−'); minus.type = 'button'; minus.setAttribute('aria-label', '-1');
+      var qty = el('span', null, fmtQty(l.qty));
+      var plus = el('button', null, '+'); plus.type = 'button'; plus.setAttribute('aria-label', '+1');
+      minus.addEventListener('click', function () {
+        if (l.qty <= 1) cart = cart.filter(function (x) { return x !== l; });
+        else l.qty = round3(l.qty - 1);
+        persist(); renderCart();
+      });
+      plus.addEventListener('click', function () { l.qty = round3(l.qty + 1); persist(); renderCart(); });
+      mini.appendChild(minus); mini.appendChild(qty); mini.appendChild(plus);
+      row.appendChild(mini);
+      box.appendChild(row);
+    });
+    $('total').textContent = money(cartTotal());
+  }
+  $('clear').addEventListener('click', function () {
+    if (!window.confirm(t('confirmClear'))) return;
+    cart = []; persist(); renderCart();
+  });
+
+  /* ---------------------------------------------------- send to the till --- */
+  $('park').addEventListener('click', function () {
+    if (!cart.length) return;
+    var btn = this;
+    var customer = $('customer').value.trim() || t('walkIn');
+    var notes = $('notes').value.trim();
+    /* Only what the server cannot look up itself. Price, tax and totals are
+       recomputed from the catalogue; a submitted price is sent only for an
+       open-price item, where the catalogue has none to give. */
+    var items = cart.map(function (l) {
+      var line = {
+        return: false,
+        item_status: 'Hold',
+        item_id: l.item_id,
+        item_name: l.name,
+        item_quantity: String(l.qty),
+        barcode_id: l.barcode_id,
+        category_id: l.category_id,
+        category_name: l.category_name,
+        track_inventory: String(l.track_inventory),
+        negative_stock: String(l.negative_stock)
+      };
+      if (l.open_price) line.item_price_total = String(l.price);
+      return line;
+    });
+    var total = cartTotal();
+    btn.disabled = true;
+    api('sales/hold', {
+      items: items,
+      customer_name: customer,
+      customer_id: '',
+      create_customer_on_save: false,
+      sales_total: String(total.toFixed(2)),
+      sales_sub_total: String(total.toFixed(2)),
+      tax: 0,
+      discount: '0',
+      payment_mode: '',
+      partial_check: 'false',
+      wallet_check: 'false',
+      sales_description: notes ? t('byPhone') + ': ' + notes : t('byPhone'),
+      sales_id: '',
+      charges: []
+    }).then(function (r) {
+      btn.disabled = false;
+      var d = (r && r.data) || {};
+      cart = [];
+      persist();
+      $('customer').value = '';
+      $('notes').value = '';
+      renderCart();
+      parked(customer, d.sale_number || d.sales_id || '');
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (e.status !== 401) toast(e.message, 'bad');
+    });
+  });
+  function parked(customer, ref) {
+    var bg = el('div', 'sheet-bg');
+    var sheet = el('div', 'sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(el('div', 'grip'));
+    var box = el('div', 'done');
+    box.appendChild(el('h3', null, t('parkedOk')));
+    box.appendChild(el('div', 'sub', t('parkedSub')));
+    box.appendChild(el('div', 'big', customer));
+    if (ref && !/^[a-f0-9]{24}$/i.test(String(ref))) box.appendChild(el('div', 'sub', t('parkedRef') + ' ' + ref));
+    sheet.appendChild(box);
+    var again = el('button', 'btn', t('newOrder')); again.type = 'button';
+    sheet.appendChild(again);
+    bg.appendChild(sheet);
+    document.body.appendChild(bg);
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    again.addEventListener('click', function () { bg.remove(); show('products'); search(''); $('q').focus(); });
+  }
+
+  /* --------------------------------------------------- waiting at till --- */
+  function ago(when) {
+    var ms = Date.now() - new Date(when || 0).getTime();
+    if (!isFinite(ms) || ms < 0) return '';
+    var m = Math.floor(ms / 60000);
+    if (m < 1) return t('justNow');
+    if (m < 60) return t('waited', { n: m });
+    return t('waitedH', { n: Math.floor(m / 60) });
+  }
+  function loadWaiting() {
+    var box = $('waiting');
+    box.innerHTML = '';
+    box.appendChild(el('div', 'spinner'));
+    api('sales/getLatestSales?type=hold').then(function (r) {
+      var rows = [];
+      try { rows = typeof r.data === 'string' ? JSON.parse(r.data) : (r.data || []); } catch (e) { rows = []; }
+      rows.sort(function (a, b) { return new Date(b.parked_at || 0) - new Date(a.parked_at || 0); });
+      box.innerHTML = '';
+      if (!rows.length) { box.appendChild(el('div', 'empty', t('noWaiting'))); return; }
+      rows.forEach(function (s) {
+        var row = el('div', 'parked');
+        var left = el('div');
+        left.appendChild(el('div', 'who', s.customer_name || t('walkIn')));
+        left.appendChild(el('div', 'meta', [s.sales_id, s.number_of_items === 1 ? t('item1') : t('items', { n: s.number_of_items || 0 }), ago(s.parked_at)].filter(Boolean).join(' · ')));
+        row.appendChild(left);
+        row.appendChild(el('div', 'price', money(s.total_amount)));
+        box.appendChild(row);
+      });
+    }).catch(function (e) {
+      box.innerHTML = '';
+      if (e.status !== 401) box.appendChild(el('div', 'empty', e.message));
+    });
+  }
+  $('refresh').addEventListener('click', loadWaiting);
+
+  /* ----------------------------------------------------------- scanner --- */
+  var canScan = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  document.querySelectorAll('.scan-only').forEach(function (b) { b.hidden = !canScan; });
+  function scan(done) {
+    var stream, stopped = false, detector;
+    var box = el('div', 'scanner');
+    var video = el('video'); video.setAttribute('playsinline', ''); video.muted = true;
+    box.appendChild(video);
+    box.appendChild(el('div', 'frame'));
+    var bar = el('div', 'bar');
+    bar.appendChild(el('p', null, t('scanHelp')));
+    var closeBtn = el('button', 'btn secondary', t('close')); closeBtn.type = 'button';
+    bar.appendChild(closeBtn);
+    box.appendChild(bar);
+    document.body.appendChild(box);
+    function stop() {
+      stopped = true;
+      if (stream) stream.getTracks().forEach(function (tr) { tr.stop(); });
+      box.remove();
+    }
+    closeBtn.addEventListener('click', stop);
+    BarcodeDetector.getSupportedFormats().then(function (formats) {
+      detector = new BarcodeDetector(formats && formats.length ? { formats: formats } : undefined);
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    }).then(function (s) {
+      stream = s;
+      if (stopped) { stop(); return; }
+      video.srcObject = s;
+      return video.play().then(loop);
+    }).catch(function () { stop(); toast(t('noCamera'), 'bad'); });
+    function loop() {
+      if (stopped) return;
+      detector.detect(video).then(function (codes) {
+        var hit = codes && codes.find(function (c) { return c.rawValue; });
+        if (hit) {
+          if (navigator.vibrate) navigator.vibrate(60);
+          stop();
+          done(hit.rawValue.trim());
+        } else setTimeout(loop, 180);
+      }).catch(function () { setTimeout(loop, 400); });
+    }
+  }
+  $('scan-btn').addEventListener('click', function () { scan(byCode); });
+
+  /* -------------------------------------------------------------- boot --- */
+  search('').then(function () { if ($('view-login').hidden) show('products'); });
+})();
+</script>
+</body>
+</html>

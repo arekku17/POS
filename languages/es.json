@@ -5402,5 +5402,6 @@
   "lang_feedback_customization": "Personalización",
   "lang_saved_variant_list": "Lista guardada",
   "lang_no_saved_variant_lists": "Sin listas guardadas (Inventario > Variantes)",
-  "lang_barcode_auto_if_empty": "Automático si se deja vacío"
+  "lang_barcode_auto_if_empty": "Automático si se deja vacío",
+  "lang_mobile_order_taking": "Tomar pedidos en celular"
 }

@@ -72,6 +72,19 @@
       },
     },
     {
+      /* The phone order-taking page (order-taker.html) lives outside the
+         dashboard router: build a cart on a phone and park it for the till. */
+      name: 'Take orders on phone',
+      nameKey: 'lang_mobile_order_taking',
+      keywords: 'phone mobile order take orders waiter draft park hold till pedido tomar pedidos celular mesero borrador espera caja',
+      visible: function () {
+        return aclCan('sales', 'write');
+      },
+      run: function () {
+        window.open('order-taker.html', '_blank', 'noopener');
+      },
+    },
+    {
       name: 'Clock In / Out',
       keywords: 'shift attendance tips',
       visible: function () {

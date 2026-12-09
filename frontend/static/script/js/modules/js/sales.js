@@ -9225,7 +9225,7 @@ PosnicPro.sales.parkedMenu = {
         $('#item-lists').remove();
         $('#sales_new_productList').append(' <div id="item-lists" style="margin-left: 7px;"/>');
         $('#item-lists').append(
-            "<div class='m-b-30'><div class='d-flex justify-content-end mb-2'><button type='button' id='clear_all_parked_sales' class='btn btn-outline-danger btn-sm' data-module='sales' data-access='write' disabled>Clear all parked sales</button></div><div class='wishlist-box'><div class='table-responsive'><table id='parked_sales_table' class='table table-borderless' cellpadding='1'>" +
+            "<div class='m-b-30'><div class='d-flex justify-content-end mb-2' style='gap:8px'><a class='btn btn-outline-primary btn-sm' href='order-taker.html' target='_blank' rel='noopener' data-module='sales' data-access='write'><i class='feather icon-smartphone' aria-hidden='true'></i> <lang class='lang_mobile_order_taking'>Take orders on phone</lang></a><button type='button' id='clear_all_parked_sales' class='btn btn-outline-danger btn-sm' data-module='sales' data-access='write' disabled>Clear all parked sales</button></div><div class='wishlist-box'><div class='table-responsive'><table id='parked_sales_table' class='table table-borderless' cellpadding='1'>" +
             "<thead><tr><th scope='col'>Customer</th><th scope='col' class='text-center'>Items</th><th scope='col' class='text-center'>Total</th><th scope='col' class='text-center'>Parked</th><th scope='col' class='text-center'>Resume</th></tr></thead>" +
             "<tbody></tbody></table></div></div></div>");
         $('#clear_all_parked_sales').on('click', PosnicPro.sales.parkedMenu.clearAll);
