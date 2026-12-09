@@ -89,6 +89,14 @@ h2{font-size:20px;margin:4px 0 16px}
 .stepper input{flex:1;min-width:0;height:64px;text-align:center;font-size:30px;font-weight:700;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .hint{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin-bottom:12px}
 .close{margin-top:10px}
+.popup-bg{position:fixed;inset:0;z-index:25;background:rgba(10,14,25,.5);display:flex;align-items:center;justify-content:center;padding:24px}
+.popup{background:var(--card);width:100%;max-width:360px;border-radius:20px;padding:22px 18px 18px;text-align:center;box-shadow:0 18px 50px rgba(10,14,25,.3);animation:pop .16s ease-out}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+.popup h3{margin:0 0 6px;font-size:20px}
+.popup .sub{color:var(--muted);font-size:15px;margin-bottom:18px}
+.popup .row{display:flex;gap:10px}
+.popup .row .btn{flex:1}
+.btn.solid-bad{background:var(--bad);color:#fff}
 .done{text-align:center;padding:24px 8px}
 .done .big{font-size:40px;font-weight:800;color:var(--ok);margin:6px 0 4px;letter-spacing:.5px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;max-width:600px;margin:0 auto;padding:14px 16px;border-radius:14px;color:#fff;background:#1d2433;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:up .18s ease-out}
@@ -220,7 +228,7 @@ h2{font-size:20px;margin:4px 0 16px}
       openPrice: 'Escribe el precio de venta', badQty: 'Escribe una cantidad válida.', badPrice: 'Escribe un precio válido.',
       stock: 'Stock {n}', noStock: 'Sin stock', noStockItem: '{name} no tiene stock', maxStock: 'Solo hay {n} en stock', walkIn: 'Mostrador', parkedOk: 'Pedido enviado a caja',
       parkedSub: 'Pide al cliente que pase a caja y diga:', parkedRef: 'Folio', newOrder: 'Nuevo pedido',
-      confirmClear: '¿Vaciar el pedido?', noWaiting: 'No hay pedidos en espera.', waited: 'hace {n} min', justNow: 'ahora',
+      confirmClear: '¿Vaciar el pedido?', clearSub: 'Se quitarán todos los productos del pedido.', clearYes: 'Vaciar', noWaiting: 'No hay pedidos en espera.', waited: 'hace {n} min', justNow: 'ahora',
       waitedH: 'hace {n} h', noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras', close: 'Cerrar',
       network: 'Sin conexión con el servidor.', noPermission: 'Tu usuario no tiene permiso para registrar ventas.',
       notFound: 'No hay ningún producto con el código {code}.', byPhone: 'Tomado en celular'
@@ -238,7 +246,7 @@ h2{font-size:20px;margin:4px 0 16px}
       openPrice: 'Enter the selling price', badQty: 'Enter a valid quantity.', badPrice: 'Enter a valid price.',
       stock: 'Stock {n}', noStock: 'Out of stock', noStockItem: '{name} is out of stock', maxStock: 'Only {n} in stock', walkIn: 'Walk-in', parkedOk: 'Order sent to the till',
       parkedSub: 'Ask the customer to go to the till and give:', parkedRef: 'Reference', newOrder: 'New order',
-      confirmClear: 'Clear the order?', noWaiting: 'Nothing is waiting.', waited: '{n} min ago', justNow: 'just now',
+      confirmClear: 'Clear the order?', clearSub: 'Every product will be removed from the order.', clearYes: 'Clear', noWaiting: 'Nothing is waiting.', waited: '{n} min ago', justNow: 'just now',
       waitedH: '{n} h ago', noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode', close: 'Close',
       network: 'Cannot reach the server.', noPermission: 'Your user cannot record sales.',
       notFound: 'No product has the code {code}.', byPhone: 'Taken on phone'
@@ -621,9 +629,34 @@ h2{font-size:20px;margin:4px 0 16px}
     });
     $('total').textContent = money(cartTotal());
   }
+  /* A themed in-page confirmation instead of the browser's confirm() box. */
+  function confirmPopup(title, text, yesLabel, onYes) {
+    var bg = el('div', 'popup-bg');
+    var box = el('div', 'popup');
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-modal', 'true');
+    box.appendChild(el('h3', null, title));
+    if (text) box.appendChild(el('div', 'sub', text));
+    var row = el('div', 'row');
+    var no = el('button', 'btn secondary', t('cancel')); no.type = 'button';
+    var yes = el('button', 'btn solid-bad', yesLabel); yes.type = 'button';
+    row.appendChild(no); row.appendChild(yes);
+    box.appendChild(row);
+    bg.appendChild(box);
+    document.body.appendChild(bg);
+    function close() { bg.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', esc);
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    no.addEventListener('click', close);
+    yes.addEventListener('click', function () { close(); onYes(); });
+    no.focus();
+  }
   $('clear').addEventListener('click', function () {
-    if (!window.confirm(t('confirmClear'))) return;
-    cart = []; persist(); renderCart();
+    if (!cart.length) return;
+    confirmPopup(t('confirmClear'), t('clearSub'), t('clearYes'), function () {
+      cart = []; persist(); renderCart();
+    });
   });
 
   /* ---------------------------------------------------- send to the till --- */
