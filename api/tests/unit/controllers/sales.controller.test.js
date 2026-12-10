@@ -2001,6 +2001,103 @@ describe('SalesController', () => {
     });
   });
 
+  // ── voidSale (Cancelar venta) ─────────────────────────────────────────────────
+  describe('voidSale', () => {
+    beforeEach(() => {
+      salesService.getBranchById.mockResolvedValue({ module_recyclebin_enable: true });
+      salesService.getSaleById.mockResolvedValue({
+        _id: VALID_ID,
+        status: 'completed',
+        sale_process: 'Sale',
+        items: [],
+        items_return: [],
+      });
+    });
+
+    test('cancels the whole sale and keeps a Recycle Bin copy', async () => {
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(salesService.deleteSales).toHaveBeenCalledWith(
+        [VALID_ID],
+        expect.objectContaining({ requireRecycleBackup: true })
+      );
+    });
+
+    test('does not need the super-admin hard delete setting', async () => {
+      salesService.getBranchById.mockResolvedValue({
+        allow_sale_hard_delete: false,
+        module_recyclebin_enable: true,
+      });
+      const res = mockRes();
+      await ctrl.voidSale(
+        mockReq({
+          params: { id: VALID_ID },
+          user: adminUser({ usertype: 'admin', role: 'admin' }),
+        }),
+        res
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    test('403 without sale-delete permission', async () => {
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID }, user: restrictedUser() }), res);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(salesService.deleteSales).not.toHaveBeenCalled();
+    });
+
+    test('409 when the sale already has returned items', async () => {
+      salesService.getSaleById.mockResolvedValue({
+        _id: VALID_ID,
+        sale_process: 'Sale',
+        items: [],
+        items_return: [{ returnArray: {} }],
+      });
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(salesService.deleteSales).not.toHaveBeenCalled();
+    });
+
+    test('409 for a parked sale', async () => {
+      salesService.getSaleById.mockResolvedValue({ _id: VALID_ID, sale_process: 'Hold' });
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(salesService.deleteSales).not.toHaveBeenCalled();
+    });
+
+    test('409 when Recycle Bin is off', async () => {
+      salesService.getBranchById.mockResolvedValue({ module_recyclebin_enable: false });
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Enable Recycle Bin before cancelling sales' })
+      );
+      expect(salesService.deleteSales).not.toHaveBeenCalled();
+    });
+
+    test('404 when the sale is not found', async () => {
+      salesService.getSaleById.mockResolvedValue(null);
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    test('passes a refused delete through with its status', async () => {
+      salesService.deleteSales.mockResolvedValue({
+        status: false,
+        statusCode: 409,
+        message: 'Sale was not deleted because its Recycle Bin backup could not be saved.',
+      });
+      const res = mockRes();
+      await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+    });
+  });
+
   // ── getTablesWithActiveOrders ─────────────────────────────────────────────────
   describe('getTablesWithActiveOrders', () => {
     test('200 success', async () => {

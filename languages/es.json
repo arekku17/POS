@@ -5446,5 +5446,13 @@
   "lang_all_cashiers": "Todos los cajeros",
   "lang_group_sales_by": "Agrupar ventas por",
   "lang_group_by_cashier": "Cajero (quien cobró la venta)",
-  "lang_group_by_seller": "Vendedor (quien tomó el pedido)"
+  "lang_group_by_seller": "Vendedor (quien tomó el pedido)",
+  "lang_cancel_sale": "Cancelar venta",
+  "lang_cancel_sale_confirm": "¿Cancelar toda esta venta? Todos los artículos regresan al inventario y la venta deja de contar en los reportes y en la caja. Queda una copia en la Papelera.",
+  "lang_cancel_sale_needs_manager": "Cancelar una venta necesita la aprobación de un gerente.",
+  "lang_cancel_sale_no_permission": "No tienes permiso para cancelar ventas.",
+  "lang_cancel_sale_has_returns": "Esta venta ya tiene artículos devueltos, así que no se puede cancelar de un solo paso. Devuelve los artículos restantes.",
+  "lang_cancel_sale_failed": "No se pudo cancelar la venta.",
+  "lang_sale_cancelled_stock_restored": "Venta cancelada. El inventario se restauró.",
+  "lang_cancel_sale_needs_recycle_bin": "Activa la Papelera antes de cancelar ventas, para que se guarde una copia de la venta cancelada."
 }

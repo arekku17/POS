@@ -5257,5 +5257,13 @@
   "lang_all_cashiers": "All cashiers",
   "lang_group_sales_by": "Group sales by",
   "lang_group_by_cashier": "Cashier (who charged the sale)",
-  "lang_group_by_seller": "Seller (who took the order)"
+  "lang_group_by_seller": "Seller (who took the order)",
+  "lang_cancel_sale": "Cancel sale",
+  "lang_cancel_sale_confirm": "Cancel this whole sale? Every item goes back to stock and the sale no longer counts in reports or the cash register. A copy stays in the Recycle Bin.",
+  "lang_cancel_sale_needs_manager": "Cancelling a sale needs a manager's approval.",
+  "lang_cancel_sale_no_permission": "You do not have permission to cancel sales.",
+  "lang_cancel_sale_has_returns": "This sale already has returned items, so it cannot be cancelled in one step. Return the remaining items instead.",
+  "lang_cancel_sale_failed": "The sale could not be cancelled.",
+  "lang_sale_cancelled_stock_restored": "Sale cancelled. Stock was restored.",
+  "lang_cancel_sale_needs_recycle_bin": "Turn on Recycle Bin before cancelling sales, so a copy of the cancelled sale is kept."
 }

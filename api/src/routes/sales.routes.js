@@ -943,6 +943,9 @@ router.get(
   bindController(salesController.cancel)
 );
 
+// Cancel a finished sale in one step: all stock back, out of every report.
+router.post('/:id/void', ensureValidSaleIdParam, bindController(salesController.voidSale));
+
 // Single sale routes
 // Legacy edit screens request /sales/:id/edit expecting same payload as /sales/:id
 router.get('/:id/edit', ensureValidSaleIdParam, bindController(salesController.getOne));

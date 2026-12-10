@@ -244,6 +244,47 @@ PosnicPro.sales = {
         var loader = $(".loader-sales-balance");
         loader.find(".loadingSpinner:first").remove();
     },
+    /*
+     * Cancel the whole sale with one button: every item back to stock and the
+     * sale out of the register and every report (kept in the Recycle Bin).
+     */
+    cancelSale: function (id) {
+        var t = function (key, text) { return PosnicPro.i18n.t(key, text); };
+        if (!id || PosnicPro.sales._cancellingSale) return;
+        if (!window.confirm(t('lang_cancel_sale_confirm', 'Cancel this whole sale? Every item goes back to stock and the sale no longer counts in reports or the cash register. A copy stays in the Recycle Bin.'))) return;
+        PosnicPro.requireManagerApproval('void_sale', { saleId: id, prompt: t('lang_cancel_sale_needs_manager', "Cancelling a sale needs a manager's approval.") }, function (approval) {
+            var body = {};
+            if (approval && approval.approval_token) body.approval_token = approval.approval_token;
+            PosnicPro.sales._cancellingSale = true;
+            var done = function () { PosnicPro.sales._cancellingSale = false; };
+            var refused = function (message) {
+                var text = message || t('lang_cancel_sale_failed', 'The sale could not be cancelled.');
+                if (message === 'This sale already has returned items and cannot be cancelled') {
+                    text = t('lang_cancel_sale_has_returns', 'This sale already has returned items, so it cannot be cancelled in one step. Return the remaining items instead.');
+                } else if (message === 'Voiding a sale needs manager approval') {
+                    text = t('lang_cancel_sale_needs_manager', "Cancelling a sale needs a manager's approval.");
+                } else if (message === 'Enable Recycle Bin before cancelling sales') {
+                    text = t('lang_cancel_sale_needs_recycle_bin', 'Turn on Recycle Bin before cancelling sales, so a copy of the cancelled sale is kept.');
+                } else if (message === 'You do not have permission to cancel sales') {
+                    text = t('lang_cancel_sale_no_permission', 'You do not have permission to cancel sales.');
+                }
+                PosnicPro.alert('warning', text);
+            };
+            PosnicPro.post({ url: 'sales/' + id + '/void', data: JSON.stringify(body), quietStatuses: [400, 403, 404, 409, 500] }, function (response) {
+                done();
+                if (response && response.type === 'success') {
+                    PosnicPro.alert('success', t('lang_sale_cancelled_stock_restored', 'Sale cancelled. Stock was restored.'));
+                    PosnicPro.sales.closeDoc();
+                    PosnicPro.sales.loadHistory();
+                    return;
+                }
+                refused(response && response.message);
+            }, function (xhr) {
+                done();
+                refused(xhr && xhr.responseJSON && xhr.responseJSON.message);
+            });
+        });
+    },
     showDelete: function (id) {
         if (PosnicPro.local.get('usertype') !== 'super_admin' || PosnicPro.local.get('allow_sale_hard_delete') !== 'true') {
             PosnicPro.alert('warning', PosnicPro.i18n.t('lang_sale_hard_delete_disabled', 'Hard delete of sales is disabled in Sales settings'));
@@ -1202,6 +1243,7 @@ PosnicPro.sales = {
                     + '<button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><lang class="lang_tab_more">More</lang></button>'
                     + '<div class="dropdown-menu dropdown-menu-right">'
                     + '<a class="dropdown-item" data-module="sales" data-access="write" href="javascript:void(0)" onclick="hasher.setHash(\'sales/' + esc(id) + '/return\');"><i class="feather icon-corner-up-left mr-2"></i>Return items</a>'
+                    + (!(d.items_return && d.items_return.length) && !/^hold$/i.test(proc) ? '<a class="dropdown-item text-danger" data-module="sales" data-access="delete" href="javascript:void(0)" onclick="PosnicPro.sales.cancelSale(\'' + esc(id) + '\');"><i class="feather icon-x-circle mr-2"></i><lang class="lang_cancel_sale">Cancel sale</lang></a>' : '')
                     + (PosnicPro.local.get('usertype') === 'super_admin' && PosnicPro.local.get('allow_sale_hard_delete') === 'true' ? '<a class="dropdown-item text-danger" data-module="sales" data-access="delete" href="javascript:void(0)" onclick="PosnicPro.sales.showDelete(\'' + esc(id) + '\');"><i class="feather icon-trash-2 mr-2"></i><lang class="lang_delete_sale">Delete sale</lang></a>' : '')
                     + '</div></div>'
                 : '')

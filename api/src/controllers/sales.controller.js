@@ -8638,8 +8638,94 @@ class SalesController extends BaseController {
         return this.error(res, 'Sale is already cancelled', 400);
       }
 
+      return this.voidAndReverse(req, res, sale, saleId, SaleModel);
+    } catch (error) {
+      console.error('Error in cancel:', error);
+      return this.error(res, error.message, 500);
+    }
+  }
+
+  /**
+   * Cancel a finished sale in one step ("Cancelar venta").
+   * Frontend: PosnicPro.post({ url: 'sales/' + saleId + '/void' })
+   *
+   * Unlike item returns, this undoes the whole sale at once: every tracked
+   * item goes back to stock, the sale leaves the cash register and every
+   * report (it is removed from Sales History and kept in the Recycle Bin),
+   * and loyalty, coupons and cashback it touched are reversed. It is the same
+   * void the kitchen cancel uses, behind the same void_sale approval as the
+   * hard delete, but without needing the super-admin-only hard delete
+   * setting. A sale that already has returns is refused, because its
+   * returned items are already back in stock, and Recycle Bin must be on so
+   * the cancelled sale can still be looked up or restored.
+   */
+  async voidSale(req, res) {
+    try {
+      const saleId = req.params.id;
+
+      if (!this.checkPermission('sales', 'delete', req.user)) {
+        return this.error(res, 'You do not have permission to cancel sales', 403);
+      }
+
+      if (!canPos(req.user, 'void_sale')) {
+        const approved = isApprovedFor(
+          req.body && req.body.approval_token,
+          'void_sale',
+          req.user && req.user._id
+        );
+        if (!approved) {
+          return this.error(res, 'Voiding a sale needs manager approval', 403);
+        }
+      }
+
+      await this.ensureContext(req);
+
+      const SaleModel = this.model || Sale;
+      const sale = await salesService.getSaleById(saleId, { SaleModel });
+
+      if (!sale) {
+        return this.error(res, 'Sale not found', 404);
+      }
+
+      if (sale.status === SALE_STATUS.CANCELLED) {
+        return this.error(res, 'Sale is already cancelled', 400);
+      }
+
+      const saleProcess = String(sale.sale_process || '');
+      if (/^hold$/i.test(saleProcess)) {
+        return this.error(res, 'A parked sale is not finished; clear it from parked sales', 409);
+      }
+      const hasReturns =
+        /return|exchange/i.test(saleProcess) ||
+        (Array.isArray(sale.items_return) && sale.items_return.length > 0);
+      if (hasReturns) {
+        return this.error(res, 'This sale already has returned items and cannot be cancelled', 409);
+      }
+
+      // The sale leaves every list and report, so a restorable copy must be
+      // kept: the same Recycle Bin rule the hard delete follows.
+      const branch = await salesService.getBranchById(BaseModel.currentBranch);
+      if (!branch || ![true, 'true'].includes(branch.module_recyclebin_enable)) {
+        return this.error(res, 'Enable Recycle Bin before cancelling sales', 409);
+      }
+
+      return this.voidAndReverse(req, res, sale, saleId, SaleModel, {
+        requireRecycleBackup: true,
+      });
+    } catch (error) {
+      console.error('Error in voidSale:', error);
+      return this.error(res, error.message, 500);
+    }
+  }
+
+  /*
+   * The shared void: delete the sale (stock back, register and wallet cleaned,
+   * Recycle Bin backup), audit it, then reverse loyalty, coupon and cashback.
+   */
+  async voidAndReverse(req, res, sale, saleId, SaleModel, { requireRecycleBackup = false } = {}) {
+    try {
       // Use the delete service which handles stock reversal and wallet updates
-      const result = await salesService.deleteSales([saleId], { SaleModel });
+      const result = await salesService.deleteSales([saleId], { SaleModel, requireRecycleBackup });
 
       if (result && result.status === true) {
         await writeSaleAudit(req, 'cancel', sale.sales_id || saleId, 'Sale cancelled', {
@@ -8666,10 +8752,14 @@ class SalesController extends BaseController {
         }
         return this.success(res, result.data, 'Sale cancelled');
       } else {
-        return this.error(res, result?.message || 'Failed to cancel sale', 500);
+        return this.error(
+          res,
+          result?.message || 'Failed to cancel sale',
+          result?.statusCode || 500
+        );
       }
     } catch (error) {
-      console.error('Error in cancel:', error);
+      console.error('Error in voidAndReverse:', error);
       return this.error(res, error.message, 500);
     }
   }
