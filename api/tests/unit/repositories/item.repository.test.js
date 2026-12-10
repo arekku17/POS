@@ -234,13 +234,26 @@ describe('ItemRepository', () => {
     test.each([
       ['always_available', false],
       ['track_quantities', true],
-    ])('new items inherit %s while legacy shops preserve input', async (preference, tracked) => {
+    ])('new items without a stock choice inherit %s', async (preference, tracked) => {
       require('../../../src/models/branch.model').findOne.mockReturnValueOnce({
         select: () => ({
           lean: async () => ({ branch_name: 'Main', item_stock_default: preference }),
         }),
       });
-      const result = await repo.upsertItem({ ...data, inventory: !tracked }, '', ctx);
+      const result = await repo.upsertItem(data, '', ctx);
+      expect(result.status).toBe(true);
+      expect(col.insertOne.mock.calls[0][0].track_inventory).toBe(tracked);
+    });
+    test.each([
+      ['always_available', true],
+      ['track_quantities', false],
+    ])('an explicit stock choice beats the %s preference', async (preference, tracked) => {
+      require('../../../src/models/branch.model').findOne.mockReturnValueOnce({
+        select: () => ({
+          lean: async () => ({ branch_name: 'Main', item_stock_default: preference }),
+        }),
+      });
+      const result = await repo.upsertItem({ ...data, inventory: tracked }, '', ctx);
       expect(result.status).toBe(true);
       expect(col.insertOne.mock.calls[0][0].track_inventory).toBe(tracked);
     });

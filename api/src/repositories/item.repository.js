@@ -1933,10 +1933,16 @@ class ItemRepository extends BaseModel {
         multi_image: multiImage,
         sort_order: parseInt(data.position, 10) || 0,
         description: (data.description || '').trim(),
+        /* The form's own "track stock" choice wins. The shop's stock
+           preference only fills in a new item whose request did not say,
+           so a family saved as "don't track stock" keeps that on every
+           variant instead of coming back tracked with 0 in stock. */
         track_inventory:
-          !id && ['always_available', 'track_quantities'].includes(branch.item_stock_default)
-            ? branch.item_stock_default === 'track_quantities'
-            : Boolean(data.inventory),
+          data.inventory !== undefined && data.inventory !== null && data.inventory !== ''
+            ? [true, 'true', 1, '1', 'on'].includes(data.inventory)
+            : !id && ['always_available', 'track_quantities'].includes(branch.item_stock_default)
+              ? branch.item_stock_default === 'track_quantities'
+              : false,
         ecommerce: Boolean(data.ecommerce),
         /* Absent means shown. A menu whose default is "hidden" starts empty
            and stays empty until somebody ticks every dish, which is not a
