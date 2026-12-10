@@ -1,4 +1,8 @@
 'use strict';
+// Photos written by these tests go to a scratch folder, not the repo.
+process.env.POSNIC_UPLOADS_DIR = require('node:fs').mkdtempSync(
+  require('node:path').join(require('node:os').tmpdir(), 'mobile-products-')
+);
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { MongoMemoryServer } = require('mongodb-memory-server');
@@ -79,17 +83,15 @@ test('interrupted creation recovers the opening audit without reapplying stock',
   assert.equal((await db.collection('items').findOne({})).available_quantity, 12);
 });
 test('hidden and alternate barcode matches prevent accidental recreation', async () => {
-  await db
-    .collection('items')
-    .insertOne({
-      _id: new ObjectId(),
-      license,
-      branch_id: branch,
-      name: 'Hidden milk',
-      available_for_sale: false,
-      barcode_id: 'different',
-      barcodes: ['8900000000001'],
-    });
+  await db.collection('items').insertOne({
+    _id: new ObjectId(),
+    license,
+    branch_id: branch,
+    name: 'Hidden milk',
+    available_for_sale: false,
+    barcode_id: 'different',
+    barcodes: ['8900000000001'],
+  });
   await assert.rejects(products.create(req), { status: 409 });
   assert.equal(await db.collection('stocklogs').countDocuments(), 0);
 });
@@ -104,7 +106,9 @@ test('changed replay, revoked permission and another branch are rejected', async
   await assert.rejects(products.create(req), { status: 403 });
 });
 test('a signed-in browser can create products with Mobile POS off; a handset cannot', async () => {
-  await db.collection('branches').updateOne({ _id: branch }, { $set: { module_mobile_pos_enable: false } });
+  await db
+    .collection('branches')
+    .updateOne({ _id: branch }, { $set: { module_mobile_pos_enable: false } });
   const created = await products.create(req);
   assert.equal(created.item.name, 'Milk 1 L');
   req.handsetDevice = 'phone-1';
@@ -221,4 +225,30 @@ test('receipt snapshot contains only printable branch data and reports unavailab
   assert.equal(missing.data.logo, undefined);
   assert.equal(await receipt.profile({ branch_name: 'Legacy' }), null);
   assert.equal(await receipt.profile({ receipt_designs: { broken: true } }), null);
+});
+test('a photo from the phone becomes the product cover and keeps older photos', async () => {
+  const created = await products.create(req);
+  const where = { _id: new ObjectId(created.item.id) };
+  await db
+    .collection('items')
+    .updateOne(where, { $set: { multi_image: [{ name: '/uploads/old.jpg', cover: 'yes' }] } });
+  const jpeg = Buffer.from([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]);
+  req.params = { id: created.item.id };
+  req.body = { scope: req.body.scope, image: 'data:image/jpeg;base64,' + jpeg.toString('base64') };
+  const saved = await products.photo(req);
+  const row = await db.collection('items').findOne(where);
+  assert.match(row.image, /^\/uploads\/local\/items\/[a-f0-9]{64}\.jpg$/);
+  assert.equal(saved.item.image, row.image);
+  assert.deepEqual(
+    row.multi_image.map((m) => [m.name, m.cover]),
+    [
+      [row.image, 'yes'],
+      ['/uploads/old.jpg', 'no'],
+    ]
+  );
+  req.body.image = 'data:text/plain;base64,aGVsbG8=';
+  await assert.rejects(products.photo(req));
+  req.params = { id: String(new ObjectId()) };
+  req.body.image = 'data:image/jpeg;base64,' + jpeg.toString('base64');
+  await assert.rejects(products.photo(req), { status: 404 });
 });

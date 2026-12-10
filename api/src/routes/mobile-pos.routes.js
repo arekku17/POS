@@ -156,6 +156,7 @@ const inventory = require('../services/mobile-inventory');
 router.get('/products/options', wrap(require('../services/mobile-products').options));
 router.get('/products/lookup', wrap(require('../services/mobile-products').lookup));
 router.post('/products', wrap(require('../services/mobile-products').create));
+router.post('/products/:id/photo', wrap(require('../services/mobile-products').photo));
 router.get('/availability-status', wrap(require('../services/item-availability').status));
 router.get('/inventory/policy', wrap(inventory.policy));
 router.post('/inventory/policy', wrap(inventory.policy));

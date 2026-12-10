@@ -228,6 +228,7 @@ async function create(req, deps = {}) {
         isAvailable: true,
         item_status: 'regular',
         image,
+        multi_image: image ? [{ name: image, size: 0, cover: 'yes' }] : [],
         discount_amount: 0,
         discount_percentage: 0,
         created_date: at,
@@ -300,4 +301,74 @@ async function create(req, deps = {}) {
     };
   });
 }
-module.exports = { options, lookup, create };
+/*
+ * Put a photo on a product that already exists, from the phone stock page
+ * (gallery or camera). The phone shrinks the picture before sending it; the
+ * bytes go to the same content-addressed image store the item form uses, and
+ * the photo becomes the cover (`image`) and the first of `multi_image`, so
+ * the dashboard and the sale screen show it like any other product photo.
+ */
+async function photo(req) {
+  const c = await access(req),
+    b = req.body || {};
+  if (
+    b.scope?.shopId !== c.shopId ||
+    b.scope?.branchId !== String(c.branchId) ||
+    b.scope?.staffId !== String(c.userId)
+  )
+    mobile.fail('Product belongs to another shop or user.', 409);
+  const id = String(req.params?.id || '');
+  if (!/^[a-f0-9]{24}$/i.test(id)) mobile.fail('Invalid product.', 400);
+  if (typeof b.image !== 'string' || !b.image || b.image.length > 1400000)
+    mobile.fail('Use a product photo under 1 MB.', 400);
+  const { bytes, type } = require('./paper-order').image(b.image);
+  const items = req.db.collection('items');
+  const scope = {
+    _id: new ObjectId(id),
+    license: c.license,
+    branch_id: c.branchId,
+    is_deleted: { $ne: true },
+    del_status: { $nin: [1, '1', true] },
+  };
+  const row = await items.findOne(scope);
+  if (!row) mobile.fail('Product not found. Refresh the list.', 404);
+  const store = require('../utils/image-store');
+  const key = store.keyFor({
+    tenantId: req.tenant?._id || req.tenant?.id || req.tenantId || null,
+    kind: 'items',
+    buffer: bytes,
+    mimeType: type,
+  });
+  await store.saveLocal(key, bytes);
+  const url = store.urlFor(key);
+  const others = (Array.isArray(row.multi_image) ? row.multi_image : [])
+    .filter((m) => m && m.name && m.name !== url)
+    .map((m) => ({ ...m, cover: 'no' }));
+  const at = new Date();
+  const actor = String(req.user.username || req.user.name || c.userId);
+  await items.updateOne(scope, {
+    $set: {
+      image: url,
+      multi_image: [{ name: url, size: bytes.length, cover: 'yes' }, ...others].slice(0, 20),
+      image_updated_at: at,
+      updated_date: at,
+      updatedAt: at,
+      updated_by: actor,
+      updated_by_id: c.userId,
+    },
+  });
+  require('../sync/outbox').enqueue({
+    collection: 'items',
+    documentId: row._id,
+    reason: 'inventory',
+  });
+  require('../sync/nudge').nudgeSyncAgent();
+  return {
+    shopId: c.shopId,
+    branchId: String(c.branchId),
+    staffId: String(c.userId),
+    item: inventory.item(await items.findOne(scope)),
+  };
+}
+
+module.exports = { options, lookup, create, photo };

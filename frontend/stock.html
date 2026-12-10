@@ -101,6 +101,14 @@ h2{font-size:20px;margin:4px 0 16px}
 .vrow b{display:block;margin-bottom:8px}
 .vrow .row .field{margin-bottom:0}
 .note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.thumb{width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none;background:var(--bg)}
+.photo{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.photo .pic{width:96px;height:96px;border-radius:14px;object-fit:cover;flex:none;background:var(--bg);border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);overflow:hidden}
+.photo .pic svg{width:34px;height:34px}
+.photo .pic img{width:100%;height:100%;object-fit:cover}
+.photo .btns{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.photo .btn{min-height:44px;font-size:15px;padding:8px 12px}
+.photo input{display:none}
 .spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
@@ -162,6 +170,7 @@ h2{font-size:20px;margin:4px 0 16px}
     <h2 data-w="newTitle">Nuevo producto</h2>
     <form id="new-form" novalidate autocomplete="off">
       <div class="field"><label for="p-name" data-w="name">Nombre *</label><input id="p-name" maxlength="160" required></div>
+      <div class="field"><label data-w="photo">Foto</label><div id="p-photo"></div></div>
       <div class="field" id="barcode-field"><label for="p-barcode" data-w="barcode">Código de barras</label>
         <div class="with-btn"><input id="p-barcode" maxlength="128" inputmode="numeric" data-wp="autoCode" placeholder="Automático si lo dejas vacío">
           <button class="icon-btn scan-only" id="p-scan" type="button" aria-label="Escanear" data-wa="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
@@ -234,7 +243,9 @@ h2{font-size:20px;margin:4px 0 16px}
       variantName: 'Variante', variantNamePh: 'Ej. Talla', variantValues: 'Valores', addValuePh: 'Agregar valor',
       variantNote: 'Cada variante se guarda como un producto con su propio código de barras.', ownValues: 'Escribir mis propios valores',
       noLists: 'Sin listas guardadas (Inventario > Variantes)', needTwo: 'Elige al menos dos valores de variante.',
-      needAxis: 'Escribe el nombre de la variante (ej. Talla).', familyCreated: 'Se crearon {n} variantes de {name}'
+      needAxis: 'Escribe el nombre de la variante (ej. Talla).', familyCreated: 'Se crearon {n} variantes de {name}',
+      photo: 'Foto', gallery: 'Elegir de galería', camera: 'Tomar foto', removePhoto: 'Quitar foto',
+      photoSaved: 'Foto guardada: {name}', photoBad: 'No se pudo leer la foto. Prueba con otra.', photoSaving: 'Guardando foto…'
     },
     en: {
       title: 'Stock', panel: 'Dashboard', loginNeeded: 'Sign in to use stock.', login: 'Sign in',
@@ -258,7 +269,9 @@ h2{font-size:20px;margin:4px 0 16px}
       variantName: 'Variant', variantNamePh: 'E.g. Size', variantValues: 'Values', addValuePh: 'Add value',
       variantNote: 'Each variant is saved as its own product with its own barcode.', ownValues: 'Type my own values',
       noLists: 'No saved lists (Inventory > Variants)', needTwo: 'Choose at least two variant values.',
-      needAxis: 'Enter the variant name (e.g. Size).', familyCreated: 'Created {n} variants of {name}'
+      needAxis: 'Enter the variant name (e.g. Size).', familyCreated: 'Created {n} variants of {name}',
+      photo: 'Photo', gallery: 'Choose from gallery', camera: 'Take photo', removePhoto: 'Remove photo',
+      photoSaved: 'Photo saved: {name}', photoBad: 'Could not read the photo. Try another one.', photoSaving: 'Saving photo…'
     }
   };
   var saved = (localStorage.getItem('language_code') || '').toLowerCase();
@@ -343,6 +356,75 @@ h2{font-size:20px;margin:4px 0 16px}
     return (minor / 100).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function isWeighed(item) { return item.quantityScale === 1000; }
+  function imageUrl(src) {
+    if (!src) return '';
+    return /^https?:\/\//.test(src) ? src : API + String(src).replace(/^\//, '');
+  }
+
+  /* ------------------------------------------------------------ photos --- */
+  /* A phone photo is several MB. Shrink it here, before it leaves the phone,
+     to a JPEG of at most 1024 px on its longest side (a few hundred KB). */
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || 'image/')) { reject(new Error(t('photoBad'))); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var max = 1024, w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) { reject(new Error(t('photoBad'))); return; }
+        var k = Math.min(1, max / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var q = 0.82, data = canvas.toDataURL('image/jpeg', q);
+        while (data.length > 1300000 && q > 0.4) { q -= 0.12; data = canvas.toDataURL('image/jpeg', q); }
+        if (data.indexOf('data:image/jpeg;base64,') !== 0 || data.length > 1300000) { reject(new Error(t('photoBad'))); return; }
+        resolve(data);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(t('photoBad'))); };
+      img.src = url;
+    });
+  }
+  /* Picture plus "gallery" and "take photo" buttons. The camera input has
+     capture="environment", so the phone opens the rear camera directly. */
+  function photoPicker(src, onPick, removable) {
+    var box = el('div', 'photo');
+    var pic = el('div', 'pic');
+    var btns = el('div', 'btns');
+    function paint(url) {
+      pic.innerHTML = '';
+      if (url) { var im = el('img'); im.alt = ''; im.src = url; pic.appendChild(im); }
+      else pic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></svg>';
+      if (remove) remove.hidden = !url;
+    }
+    var remove = null;
+    [['camera', true], ['gallery', false]].forEach(function (b) {
+      var input = el('input'); input.type = 'file'; input.accept = 'image/*';
+      if (b[1]) input.setAttribute('capture', 'environment');
+      var btn = el('button', 'btn' + (b[1] ? '' : ' secondary'), t(b[0])); btn.type = 'button';
+      btn.addEventListener('click', function () { input.value = ''; input.click(); });
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file) return;
+        shrink(file).then(function (data) {
+          return Promise.resolve(onPick(data)).then(function (ok) { if (ok !== false) paint(data); });
+        }).catch(function (e) { if (e && e.status !== 401) toast(e.message || t('photoBad'), 'bad'); });
+      });
+      box.appendChild(input);
+      btns.appendChild(btn);
+    });
+    if (removable) {
+      remove = el('button', 'btn secondary', t('removePhoto')); remove.type = 'button';
+      remove.addEventListener('click', function () { onPick(''); paint(''); });
+      btns.appendChild(remove);
+    }
+    box.appendChild(pic); box.appendChild(btns);
+    paint(src);
+    return { el: box, set: paint };
+  }
 
   /* ------------------------------------------------------------- views --- */
   var current = 'stock';
@@ -399,6 +481,11 @@ h2{font-size:20px;margin:4px 0 16px}
     rows.forEach(function (item) {
       var row = el('button', 'item');
       row.type = 'button';
+      if (item.image) {
+        var th = el('img', 'thumb'); th.alt = ''; th.loading = 'lazy'; th.src = imageUrl(item.image);
+        th.onerror = function () { th.remove(); };
+        row.appendChild(th);
+      }
       var info = el('div', 'info');
       info.appendChild(el('div', 'name', item.name));
       var meta = [item.barcode || item.sku, item.category].filter(Boolean).join(' · ');
@@ -429,8 +516,20 @@ h2{font-size:20px;margin:4px 0 16px}
   $('more').addEventListener('click', function () { search(query, true); });
 
   /* --------------------------------------------------------- item sheet --- */
+  function savePhoto(item, data) {
+    toast(t('photoSaving'));
+    return api('products/' + item.id + '/photo', { scope: scope, image: data }).then(function (r) {
+      if (r && r.item) item.image = r.item.image;
+      toast(t('photoSaved', { name: item.name }), 'ok');
+      search(query);
+      return true;
+    }).catch(function (e) {
+      if (e.status === 403) toast(t('noPermission'), 'bad');
+      else if (e.status !== 401) toast(e.message, 'bad');
+      return false;
+    });
+  }
   function openItem(item) {
-    if (!item.tracked) { toast(t('untracked'), 'warn'); return; }
     var weighed = isWeighed(item);
     var have = item.quantity == null ? 0 : item.quantity;
     var mode = 'count';
@@ -441,6 +540,18 @@ h2{font-size:20px;margin:4px 0 16px}
     sheet.appendChild(el('div', 'grip'));
     sheet.appendChild(el('h3', null, item.name));
     sheet.appendChild(el('div', 'sub', [item.barcode || item.sku, t('price2', { p: fmtMoney(item.price) })].filter(Boolean).join(' · ')));
+    sheet.appendChild(photoPicker(imageUrl(item.image), function (data) { return savePhoto(item, data); }).el);
+    if (!item.tracked) {
+      sheet.appendChild(el('div', 'hint', t('untracked')));
+      var closeOnly = el('button', 'btn secondary close', t('close')); closeOnly.type = 'button';
+      sheet.appendChild(closeOnly);
+      bg.appendChild(sheet);
+      document.body.appendChild(bg);
+      var shut = function () { bg.remove(); };
+      closeOnly.addEventListener('click', shut);
+      bg.addEventListener('click', function (e) { if (e.target === bg) shut(); });
+      return;
+    }
     var now = el('div', 'now');
     now.appendChild(el('span', null, t('current')));
     now.appendChild(el('b', null, fmtQty(have) + (item.unit ? ' ' + item.unit : '')));
@@ -639,6 +750,10 @@ h2{font-size:20px;margin:4px 0 16px}
   }
   $('p-has-variants').addEventListener('change', syncTracked);
 
+  var newPhoto = '';
+  var newPicker = photoPicker('', function (data) { newPhoto = data; }, true);
+  $('p-photo').appendChild(newPicker.el);
+
   /* -------------------------------------------------------- variants --- */
   var values = [];   // [{ name, on, price, qty }]
   function setValues(names) {
@@ -728,7 +843,18 @@ h2{font-size:20px;margin:4px 0 16px}
         item_weight_machine_based: weighed
       });
     }
-    return api('/items/createFamily', { variant_axis: axis, variant_parent_name: name, items: items }).then(function () {
+    /* The variants share one photo: upload it once through the item form's
+       uploader, then name it as every variant's cover. */
+    var upload = !newPhoto ? Promise.resolve() : api('/items/uploadItemMultiImage', {
+      items_image: [{ name: 'foto.jpg', size: Math.round(newPhoto.length * 0.75), cover: 'yes', data: newPhoto.split(',')[1] }]
+    }).then(function (r) {
+      var up = r && Array.isArray(r.data) && r.data[0];
+      if (!up || !up.name) throw new Error(t('photoBad'));
+      items.forEach(function (it) { it.cover_image = up.name; it.image = [{ name: up.name, size: up.size, cover: 'yes' }]; });
+    });
+    return upload.then(function () {
+      return api('/items/createFamily', { variant_axis: axis, variant_parent_name: name, items: items });
+    }).then(function () {
       toast(t('familyCreated', { n: items.length, name: name }), 'ok');
       return name;
     });
@@ -736,6 +862,8 @@ h2{font-size:20px;margin:4px 0 16px}
   $('p-tracked').addEventListener('change', syncTracked);
   function resetForm() {
     $('new-form').reset();
+    newPhoto = '';
+    newPicker.set('');
     values = [];
     renderChips();
     if (options) $('p-tracked').checked = options.trackStock !== false;
@@ -800,7 +928,8 @@ h2{font-size:20px;margin:4px 0 16px}
           tracked: tracked,
           weighed: weighed,
           taxInclusive: true,
-          available: true
+          available: true,
+          image: newPhoto
         }
       });
     }).then(function (r) {
