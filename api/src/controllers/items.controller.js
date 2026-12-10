@@ -923,6 +923,7 @@ class ItemsController extends BaseController {
           limit,
           ...(req.query.categoryId ? { categoryId: req.query.categoryId } : {}),
           ...(req.query.variantGroup ? { variantGroup: req.query.variantGroup } : {}),
+          ...(req.query.groupFamilies === '1' ? { groupFamilies: true } : {}),
         },
         {
           branchId: this.model?.branchId || null,

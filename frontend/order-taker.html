@@ -407,13 +407,14 @@ h2{font-size:20px;margin:4px 0 16px}
   $('cartbar-btn').addEventListener('click', function () { show('cart'); });
 
   /* ---------------------------------------------------------- products --- */
-  var query = '', limit = 30, seq = 0;
+  var query = '', limit = 10, seq = 0;
   function search(q, more) {
     query = q;
-    limit = more ? limit + 30 : 30;
+    limit = more ? limit + 10 : 10;
     var mine = ++seq;
     if (!more) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'spinner')); $('more').hidden = true; }
-    var params = 'query=' + encodeURIComponent(q) + '&limit=' + limit;
+    // one row per product: the sizes of a family count once
+    var params = 'query=' + encodeURIComponent(q) + '&limit=' + limit + '&groupFamilies=1';
     return api('items/getOnlineItemsAjaxList?' + params).then(function (r) {
       var rows = (r && r.suggestions) || [];
       if (mine === seq) {

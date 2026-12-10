@@ -3067,6 +3067,21 @@ class ItemRepository extends BaseModel {
             },
           },
           { $sort: { _searchRank: -1, name: 1, _id: 1 } },
+          /* A list that shows a family as one row counts rows, not sizes: one
+             member stands for its family (best match first), so a product
+             with many sizes cannot fill the page on its own. */
+          ...(params.groupFamilies === true
+            ? [
+                {
+                  $group: {
+                    _id: { $ifNull: ['$variant_group_id', '$_id'] },
+                    doc: { $first: '$$ROOT' },
+                  },
+                },
+                { $replaceRoot: { newRoot: '$doc' } },
+                { $sort: { _searchRank: -1, name: 1, _id: 1 } },
+              ]
+            : []),
           ...(type === 'barcode'
             ? [{ $sort: { name: 1, itemid: 1, _id: 1 } }]
             : [{ $limit: limit }]),

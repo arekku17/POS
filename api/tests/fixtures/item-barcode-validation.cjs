@@ -419,3 +419,15 @@ test('admin re-import preserves existing centre access and advances sync timesta
   expect(saved.image).toBe('keep.png');
   expect(saved.selling_price).toBe(9);
 });
+
+test('a list grouped by family counts a product with many sizes as one row', async () => {
+  const family = new ObjectId();
+  for (const size of ['L', 'M', 'S', 'XL'])
+    await seed({ name: 'Apron / ' + size, itemid: 'AP-' + size, barcode_id: 'AP-' + size, variant_group_id: family, variant_value: size, track_inventory: false });
+  await seed({ name: 'Bread', itemid: 'BREAD', barcode_id: 'BREAD', track_inventory: false });
+  await seed({ name: 'Cheese', itemid: 'CHEESE', barcode_id: 'CHEESE', track_inventory: false });
+  const flat = await repo.getOnlineItemsAjaxList({ query: '', limit: 3 }, ctx);
+  expect(flat.data.map((r) => r.item_name)).toEqual(['Apron / L', 'Apron / M', 'Apron / S']);
+  const grouped = await repo.getOnlineItemsAjaxList({ query: '', limit: 3, groupFamilies: true }, ctx);
+  expect(grouped.data.map((r) => r.item_name)).toEqual(['Apron / L', 'Bread', 'Cheese']);
+});
