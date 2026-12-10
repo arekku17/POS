@@ -20,10 +20,112 @@
             category_id: f.categoryId || '', category_name: f.categoryName || '', barcode_id: f.barcode.trim(), sku_id: f.sku.trim(),
             description: f.description.trim(), unit: 'qty', ecommerce: false, open_price: false, item_weight_machine_based: false };
     }
-    if (typeof module === 'object' && module.exports) { module.exports = { assess: assess, payload: payload }; return; }
+    /*
+     * "Apply to every variant": which edited fields may travel to the rest of
+     * the family. Each variant is its own item, so this is a list of what is
+     * the SAME across sizes - picture, stock type, category, tax and the
+     * like. What makes one size that size stays put: its name and value,
+     * prices and discount, live stock, codes, translations of its name,
+     * position, and batch dates. A field not listed here never travels, so a
+     * field added to the form later stays per-variant until somebody decides.
+     */
+    var FAMILY_SHARED = ['inventory', 'negative_stock', 'tax_id', 'tax_name', 'tax', 'tax_type', 'tax_method', 'hsn_code', 'hsn_description',
+        'category_id', 'category_name', 'description', 'unit', 'unit_id', 'selling_units', 'supplier_id', 'supplier_name', 'reorder_point',
+        'open_price', 'service_unit', 'item_weight_machine_based', 'purchase_unit', 'conversion_factor', 'brand', 'tags',
+        'image', 'cover_image', 'icon', 'tile_color', 'tile_shape', 'channel_off', 'parcel_details', 'ecommerce', 'show_on_menu',
+        'diet', 'daypart_ids', 'modifier_group_ids', 'prep_minutes', 'prep_note', 'goes_with', 'nutrition', 'food_tags', 'menu_marks', 'spice_choice'];
+    function familyChanges(changes) {
+        var out = {};
+        FAMILY_SHARED.forEach(function (k) { if (changes && Object.prototype.hasOwnProperty.call(changes, k)) out[k] = changes[k]; });
+        return out;
+    }
+    /* A stored item as the update route expects it: the editor's names for
+       the fields it renames, and nothing the server owns. */
+    function editableFrom(item, changes) {
+        var body = Object.assign({}, item, { sku_id: item.itemid, inventory: item.track_inventory,
+            hsn_code: item.hsncode, hsn_description: item.hsndescription, position: item.sort_order,
+            cover_image: item.image, image: item.multi_image || [] }, changes || {});
+        ['_id', 'id', 'branch_id', 'branch_access', 'license', 'created_date', 'updated_date', 'available_quantity'].forEach(function (k) { delete body[k]; });
+        return body;
+    }
+    if (typeof module === 'object' && module.exports) { module.exports = { assess: assess, payload: payload, familyChanges: familyChanges, editableFrom: editableFrom }; return; }
     var P = root.PosnicPro, $ = root.jQuery;
     var businessContext = null, capabilities = {}, savedItemId = null, editing = false, savedBranch = null;
     var existingItem = null, editBaseline = null, editSequence = 0;
+    /* The other members of the edited item's variant family, or null. */
+    var family = null;
+    function t(key, english) { return P.i18n.t(key, english); }
+    function hideFamily() {
+        family = null;
+        var box = document.getElementById('iv2-family');
+        if (!box) return;
+        box.hidden = true;
+        document.getElementById('iv2-family-apply').checked = false;
+        document.getElementById('iv2-family-apply').disabled = false;
+        show('iv2-family-status', false);
+    }
+    function loadFamily(item, sequence) {
+        hideFamily();
+        if (!item || !item.variant_group_id || !document.getElementById('iv2-family')) return;
+        P.get({ url: 'items/family', data: { group_id: item.variant_group_id } }, function (r) {
+            if (sequence !== editSequence) return;
+            var self = String(item.id || item._id || savedItemId);
+            var others = ((r && r.data) || []).filter(function (m) { return String(m.id) !== self; })
+                .map(function (m) { return { id: String(m.id), label: m.variant_value || m.name }; });
+            if (!others.length) return;
+            var parent = item.variant_parent_name || String(item.name || '').split(' / ')[0];
+            family = { groupId: String(item.variant_group_id), others: others };
+            text('iv2-family-label', (others.length === 1
+                ? t('lang_iv2_family_apply_one', 'Also apply my changes to the other variant of "{name}"')
+                : t('lang_iv2_family_apply', 'Also apply my changes to the other {n} variants of "{name}"'))
+                .replace('{n}', others.length).replace('{name}', parent));
+            text('iv2-family-note', t('lang_iv2_family_apply_note', 'Copies what you change here, such as photos, stock type, category, tax, unit, brand and description. Each variant keeps its own name, price, discount, stock, barcode and SKU.'));
+            show('iv2-family', true);
+        }, function () { /* without the list the item still saves on its own */ });
+    }
+    /*
+     * One variant at a time, through the same update route this editor uses
+     * for the item itself - validation, stock logs, barcode checks and sync
+     * all come along. Each variant is re-read first so what it does not share
+     * is written back exactly as stored. A variant that cannot be read here
+     * (another branch, deleted meanwhile) or refuses the save is named in the
+     * result rather than skipped quietly.
+     */
+    function applyToFamily(shared) {
+        var fam = family, others = fam ? fam.others.slice() : [];
+        if (!others.length) return;
+        var done = 0, failed = [];
+        var box = document.getElementById('iv2-family-apply');
+        box.disabled = true;
+        function status(message) { show('iv2-family-status', true); text('iv2-family-status', message); }
+        function miss(row, message) { failed.push(row.label + (message ? ' (' + message + ')' : '')); }
+        function finish() {
+            box.disabled = false;
+            var message = failed.length
+                ? t('lang_iv2_family_partial', 'Applied to {done} of {total} variants. Not changed: {list}')
+                    .replace('{done}', done).replace('{total}', others.length).replace('{list}', failed.join(', '))
+                : t('lang_iv2_family_done', 'Applied to the other {n} variants.').replace('{n}', done);
+            status(message);
+            P.alert(failed.length ? 'warning' : 'success', message);
+        }
+        function next(i) {
+            if (i >= others.length) return finish();
+            var row = others[i];
+            status(t('lang_iv2_family_applying', 'Applying to the other variants… {i} of {total}').replace('{i}', i + 1).replace('{total}', others.length));
+            P.get({ url: 'items/getItemDetails', data: { id: row.id } }, function (r) {
+                var item = r && r.type === 'success' && r.data;
+                if (!item || String(item.variant_group_id || '') !== fam.groupId) { miss(row, t('lang_iv2_family_not_here', 'not found in this branch')); return next(i + 1); }
+                P.request({ url: 'items/' + encodeURIComponent(row.id) + '/details', method: 'PUT', data: JSON.stringify(editableFrom(item, shared)) }, function (res) {
+                    if (res && res.type === 'success') done++; else miss(row, res && res.message);
+                    next(i + 1);
+                }, function (xhr) {
+                    var message = ''; try { message = JSON.parse(xhr.responseText).message || ''; } catch (_) { /* keep going */ }
+                    miss(row, message); next(i + 1);
+                });
+            }, function () { miss(row, ''); next(i + 1); });
+        }
+        next(0);
+    }
     function readCapabilities() {
         var settings = {};
         try { settings = JSON.parse(P.local.get('general_settings') || '{}'); } catch (_) {}
@@ -164,6 +266,7 @@
         }, function () { taxLoading = false; show('iv2-tax-error', true); });
     }
     function reset() {
+        hideFamily();
         busy = false; editing = false; savedItemId = null; savedBranch = null; existingItem = null; editBaseline = null; editSequence++;
         document.getElementById('iv2-copy-source').value = '';
         P.itemsV2Workspace.reset(); touched.clear();
@@ -202,14 +305,13 @@
         P.itemsV2Details.upload().then(function(){
         Object.assign(data, P.itemsV2Details.data());
         var requestData = Object.assign({}, data);
+        var familyShared = null;
         if (editing && existingItem && editBaseline) {
             var changes = {};
             Object.keys(requestData).forEach(function(k){if(JSON.stringify(requestData[k]) !== JSON.stringify(editBaseline[k])) changes[k]=requestData[k];});
             // Preserve stored fields that are hidden or not represented in this editor.
-            requestData = Object.assign({}, existingItem, {sku_id:existingItem.itemid, inventory:existingItem.track_inventory,
-                hsn_code:existingItem.hsncode, hsn_description:existingItem.hsndescription, position:existingItem.sort_order,
-                cover_image:existingItem.image, image:existingItem.multi_image || []}, changes);
-            ['_id','id','branch_id','branch_access','license','created_date','updated_date'].forEach(function(k){delete requestData[k];});
+            requestData = editableFrom(existingItem, changes);
+            if (family && family.others.length && document.getElementById('iv2-family-apply').checked) familyShared = familyChanges(changes);
         }
         if (editing) delete requestData.available_quantity;
         P.request({ url: editing ? 'items/' + encodeURIComponent(savedItemId) + '/details' : f.family ? 'items/createFamily' : 'items', method: editing ? 'PUT' : 'POST', data: JSON.stringify(f.family ? P.itemsV2Details.family(requestData) : requestData) }, function (r) {
@@ -226,6 +328,10 @@
             document.getElementById('iv2-copy-source').value = '';
             show('iv2-copy-notice', false);
             P.itemsV2Workspace.saved(data, id, a, f.family);
+            if (familyShared) {
+                if (Object.keys(familyShared).length) applyToFamily(familyShared);
+                else P.alert('info', t('lang_iv2_family_nothing', 'Only this variant was changed: nothing you edited is shared with the other variants.'));
+            }
         }, function (xhr) {
             unlock(); var message = 'Couldn’t confirm the save. Check your item list before trying again.';
             try { message = JSON.parse(xhr.responseText).message || message; } catch (_) { /* preserve the form */ }
@@ -268,6 +374,7 @@
             var suffix = ' (' + P.i18n.t('lang_iv2_copy_suffix', 'copy') + ')';
             document.getElementById('iv2-name').value = originalName.slice(0, Math.max(0, 200 - suffix.length)) + suffix;
             busy = false; editing = false; savedItemId = null; savedBranch = null; existingItem = null; editBaseline = null; editSequence++;
+            hideFamily();
             P.itemsV2Workspace.reset(); saved=false; attempted=false; touched.clear();
             document.getElementById('iv2-fields').disabled=false; document.getElementById('iv2-save').disabled=false;
             ['iv2-sku','iv2-barcode','iv2-gtin','iv2-plu','iv2-alt-barcodes','iv2-quantity'].forEach(function(id){document.getElementById(id).value='';});
@@ -326,7 +433,7 @@
             function select(id,v,name,rate){var e=document.getElementById('iv2-'+id),o=new Option(name||'',String(v||''));o.dataset.name=name||'';o.dataset.rate=rate||0;e.add(o);e.value=String(v||'');}
             select('category',item.category_id,item.category_name);select('tax',item.tax_id,item.tax_name,item.tax);
             ['periods','modifiers'].forEach(function(key){var box=document.getElementById('iv2-'+key),values=item[key==='periods'?'daypart_ids':'modifier_group_ids']||[];values.forEach(function(v){if(!Array.from(box.querySelectorAll('input')).some(function(e){return e.value===v;})){var label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=v;label.append(input,document.createTextNode(v));box.append(label);}});box.querySelectorAll('input').forEach(function(e){e.checked=values.includes(e.value);});});
-            P.itemsV2Details.load(item);busy=false;document.getElementById('iv2-fields').disabled=false;document.getElementById('iv2-save').disabled=false;render();
+            P.itemsV2Details.load(item);loadFamily(item,sequence);busy=false;document.getElementById('iv2-fields').disabled=false;document.getElementById('iv2-save').disabled=false;render();
             var f=fields();editBaseline=Object.assign(payload(f),P.itemsV2Details.data());
             if(capabilities.restaurant){editBaseline.diet=value('iv2-diet');editBaseline.daypart_ids=checkedValues('iv2-periods');editBaseline.modifier_group_ids=checkedValues('iv2-modifiers');editBaseline.show_on_menu=document.getElementById('iv2-menu').checked;}
             if(capabilities.online)editBaseline.ecommerce=document.getElementById('iv2-orderable').checked;

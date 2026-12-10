@@ -109,3 +109,8 @@
 #items_v2 .iv2-actions button,#items_v2 .iv2-result-actions button:first-child{background:var(--theme-btn-primary-bg,var(--iv2-blue));color:var(--theme-btn-primary-text,#fff)}
 
 [data-theme="dark"] #items_v2,[data-theme="softdark"] #items_v2,[data-theme="warmnight"] #items_v2{color-scheme:dark}
+/* "Apply to every variant" - shown only when editing a member of a family. */
+#items_v2 .iv2-family{border:1px solid var(--theme-border-color,#dce3ec);border-radius:9px;padding:4px 16px 14px;margin-top:16px;background:var(--theme-card-bg,#fff)}
+#items_v2 .iv2-family .iv2-check{font-weight:600}
+#items_v2 .iv2-family-note{margin:4px 0 0 26px;font-size:13px;color:var(--theme-text-muted,#62728a)}
+#items_v2 .iv2-family-status{margin:8px 0 0 26px;font-size:13px;font-weight:600;color:var(--theme-text-primary,#263347)}

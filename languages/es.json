@@ -5431,5 +5431,13 @@
   "lang_bulk_delete_items_note": "Las ventas y compras anteriores conservan sus líneas; solo se quitan del catálogo.",
   "lang_could_not_delete_the_items": "No se pudieron eliminar los artículos",
   "lang_one_item_deleted": "1 artículo eliminado",
-  "lang_n_items_deleted": "{n} artículos eliminados"
+  "lang_n_items_deleted": "{n} artículos eliminados",
+  "lang_iv2_family_apply_one": "Aplicar también mis cambios a la otra variante de \"{name}\"",
+  "lang_iv2_family_apply": "Aplicar también mis cambios a las otras {n} variantes de \"{name}\"",
+  "lang_iv2_family_apply_note": "Copia lo que cambies aquí, como fotos, tipo de stock, categoría, impuesto, unidad, marca y descripción. Cada variante conserva su propio nombre, precio, descuento, stock, código de barras y SKU.",
+  "lang_iv2_family_applying": "Aplicando a las otras variantes… {i} de {total}",
+  "lang_iv2_family_done": "Se aplicó a las otras {n} variantes.",
+  "lang_iv2_family_partial": "Se aplicó a {done} de {total} variantes. Sin cambiar: {list}",
+  "lang_iv2_family_not_here": "no está en esta sucursal",
+  "lang_iv2_family_nothing": "Solo se cambió esta variante: nada de lo que editaste se comparte con las demás variantes."
 }

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { assess, payload } = require('../frontend/static/script/js/modules/js/items_v2');
+const { assess, payload, familyChanges, editableFrom } = require('../frontend/static/script/js/modules/js/items_v2');
 const base = { name: 'Tea', price: '25', cost: '', quantity: '', kind: 'product', stock: 'tracked', zeroStock: '', confirmZero: false, barcode: '', sku: '', description: '', taxType: 'inclusive' };
 
 test('name alone cannot silently create a zero-price item', () => {
@@ -56,4 +56,23 @@ test('all standard item edit and duplicate entry points use the new editor', () 
     for (const method of ['showClone', 'cloneItem']) {
         assert.match(source, new RegExp(method + ': function \\(id\\) \\{\\s*(?:return )?PosnicPro.items_v2.showClone\\(id\\)'));
     }
+});
+test('apply-to-family carries shared fields only, never what makes a variant itself', () => {
+  const shared = familyChanges({
+    image: [{ name: 'tenis.jpg', size: 10, cover: 'yes' }], cover_image: 'tenis.jpg', inventory: false, category_id: 'c1',
+    name: 'Tenis / 22', selling_price: 999, company_price: 1, mrp_price: 2, discount_percentage: 10, available_quantity: 5,
+    barcode_id: '123', sku_id: '9', plu_code: '1', gtin: '1', barcodes: ['x'], translations: {}, position: 3, items_expiry_date: '2030-01-01',
+  });
+  assert.deepEqual(Object.keys(shared).sort(), ['category_id', 'cover_image', 'image', 'inventory']);
+  assert.equal(shared.inventory, false);
+});
+test('a sibling is rewritten from its own stored record plus the shared change', () => {
+  const stored = { _id: 's', id: 's', name: 'Tenis / 23', itemid: '42', barcode_id: '777', selling_price: 450, available_quantity: 12,
+    track_inventory: true, hsncode: '', hsndescription: '', sort_order: 4, image: 'old.jpg', multi_image: [{ name: 'old.jpg' }],
+    branch_id: 'b', license: 'l', variant_group_id: 'g' };
+  const body = editableFrom(stored, familyChanges({ inventory: false, image: [{ name: 'new.jpg', cover: 'yes' }], cover_image: 'new.jpg', selling_price: 1 }));
+  assert.equal(body.name, 'Tenis / 23'); assert.equal(body.sku_id, '42'); assert.equal(body.barcode_id, '777');
+  assert.equal(body.selling_price, 450); assert.equal(body.inventory, false); assert.equal(body.cover_image, 'new.jpg');
+  assert.equal(body.variant_group_id, 'g');
+  for (const k of ['_id', 'id', 'branch_id', 'license', 'available_quantity']) assert.ok(!(k in body), k);
 });
