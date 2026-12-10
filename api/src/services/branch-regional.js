@@ -13,7 +13,10 @@ module.exports = function branchRegional(data) {
   if (data.currency_text && !selected) throw new Error('Choose a valid currency');
   const unit = selected || (code === 'IN' ? currency.find((item) => item.text === 'INR') : null);
   if (!unit) throw new Error('Choose a valid currency');
-  const timezone = data.time_zone || (country?.sortname === 'IN' ? 'Asia/Kolkata' : 'UTC');
+  // A branch saved without a zone takes its country's main one; UTC put a
+  // Mexican shop's sale times six hours ahead.
+  const countryZones = { IN: 'Asia/Kolkata', MX: 'America/Mexico_City' };
+  const timezone = data.time_zone || countryZones[country?.sortname] || 'UTC';
   try {
     new Intl.DateTimeFormat('en', { timeZone: timezone });
   } catch (cause) {

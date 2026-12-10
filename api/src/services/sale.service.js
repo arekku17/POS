@@ -920,8 +920,11 @@ const processSale = async (
     );
 
     // Date
-    const dateInput = data.date || new Date();
-    let mongo_date = new Date(dateInput);
+    // The till sends the shop's wall clock; read it in the branch's zone.
+    let mongo_date = require('../helpers/shop-local-date')(
+      data.date,
+      context.branchSettings?.time_zone
+    );
 
     // Cancelled Items (Remaining in oldItemsData)
     if (id !== '' && Object.keys(oldItemsData).length > 0) {
