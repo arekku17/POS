@@ -812,3 +812,39 @@ body.customer-display .contentbar {
     #sales_quick_controls .sales-date-group { flex-basis:110px; }
     #sales_filter_dialog .lf-row, #sales_filter_dialog .sales-history-provenance { grid-template-columns:minmax(0,1fr); gap:12px; }
 }
+
+/* Phone: the totals table no longer fits beside the notes and buttons, so
+   Subtotal, Discount, Tax and Pay Total were cut off on the right. Below
+   768px the summary goes on top at full width and the note chips and the
+   Park / Clear / PAY buttons follow under it. Desktop keeps the table.
+   The rows stay in the DOM as table rows; display:contents lets their cells
+   join one grid. jQuery .show() writes an inline display on the rows, hence
+   the !important, and a row hidden with .hide() keeps its cells hidden. */
+@media (max-width: 767.98px) {
+    #sales_new #paymentdisplay { display: block; width: 100%; }
+    #sales_new #paymentdisplay > tbody {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        width: 100%;
+    }
+    #sales_new #paymentdisplay > tbody > tr { display: contents !important; }
+    #sales_new #paymentdisplay > tbody > tr[style*="none"] > td { display: none !important; }
+    #sales_new #paymentdisplay > tbody > tr > td {
+        width: auto !important;
+        min-width: 0;
+        height: auto !important;
+        max-width: none;
+    }
+    /* Cells that carry both the label and the amount take the whole line. */
+    #sales_new #paymentdisplay #return_discount,
+    #sales_new #paymentdisplay #return_disc,
+    #sales_new #paymentdisplay #return_tax,
+    #sales_new #paymentdisplay .return_discount_show { grid-column: 1 / -1; }
+    #sales_new #paymentdisplay .RoundOff-hide-show > td:first-child { display: none !important; }
+    #sales_new #paymentdisplay .sale-tax-summary { display: flex; justify-content: space-between; }
+    /* Under the summary: notes and discount first, then the action buttons. */
+    #sales_new #paymentdisplay #payment_note,
+    #sales_new #paymentdisplay #edit_style_button { grid-column: 1 / -1; }
+    #sales_new #paymentdisplay #payment_note { order: 1; }
+    #sales_new #paymentdisplay #edit_style_button { order: 2; }
+}
