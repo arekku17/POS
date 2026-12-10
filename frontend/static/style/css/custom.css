@@ -5596,9 +5596,25 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
     color: var(--theme-text-primary, #16203a);
 }
 
+/* min-height:0 is what makes the list scroll. A flex item will not shrink
+   below its content by default, so a family of 20 sizes kept its full
+   height and the panel's overflow:hidden cut the bottom rows off with no
+   way to reach them. The header never shrinks; the list takes the rest.
+   overscroll-behavior keeps the wheel from running on into the sale grid
+   once the last size is in view. The scrollbar is always drawn so it is
+   obvious there is more below. */
+.variant-pop .vp-head {
+    flex: 0 0 auto;
+}
+
 .variant-pop .vp-list {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-text-muted, #5b6577) transparent;
 }
 
 /* 44px, because that is a thumb. The old list-group rows were sized for
@@ -5682,6 +5698,7 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
 
 .variant-pop .vp-matrix {
     display: flex;
+    flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
 }
@@ -5691,8 +5708,11 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
     flex-direction: column;
     /* min-width:0 because a flex item will not shrink below its longest
        word by default, and a colour called "Midnight Navy" would push
-       the sizes off the right-hand edge with no scrollbar to reach. */
+       the sizes off the right-hand edge with no scrollbar to reach.
+       min-height:0 for the same reason downwards: without it a long list
+       of sizes is clipped instead of scrolling. */
     min-width: 0;
+    min-height: 0;
 }
 
 .variant-pop .vp-col-axis {
@@ -5720,9 +5740,18 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
     text-overflow: ellipsis;
 }
 
+.variant-pop .vp-col-head {
+    flex: 0 0 auto;
+}
+
 .variant-pop .vp-col-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-text-muted, #5b6577) transparent;
 }
 
 /* 44px again: the first level is tapped as often as the second. */

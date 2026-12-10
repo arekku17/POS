@@ -8251,7 +8251,11 @@ PosnicPro.sales.itemsMenu = {
             var edge = 8;
 
             /* Measured with no cap first: the cap depends on which side it
-               ends up on, and that depends on how tall it wants to be. */
+               ends up on, and that depends on how tall it wants to be.
+               Uncapped, the lists stop overflowing and the browser drops
+               their scroll position, so it is held and put back. */
+            var scrollers = pop.querySelectorAll('.vp-list, .vp-col-body');
+            var kept = Array.prototype.map.call(scrollers, function (s) { return s.scrollTop; });
             pop.style.maxHeight = 'none';
             pop.style.minWidth = Math.max(190, Math.round(r.width)) + 'px';
             var want = pop.offsetHeight;
@@ -8261,6 +8265,7 @@ PosnicPro.sales.itemsMenu = {
             var useBelow = want <= below || below >= above;
             var room = Math.max(140, useBelow ? below : above);
             pop.style.maxHeight = room + 'px';
+            Array.prototype.forEach.call(scrollers, function (s, i) { s.scrollTop = kept[i]; });
 
             var h = Math.min(want, room);
             pop.style.top = Math.round(useBelow ? r.bottom + gap : r.top - gap - h) + 'px';
@@ -8509,7 +8514,12 @@ PosnicPro.sales.itemsMenu = {
             /* The panel is placed in viewport coordinates, so anything that
                moves the tile relative to the viewport has to move it too.
                Capture, because scroll does not bubble. */
-            var replace = function () { if (self.isOpen()) { self.place(); } };
+            var replace = function (e) {
+                /* Scrolling the list of sizes itself does not move the tile,
+                   and re-measuring on every tick of it would fight the scroll. */
+                if (e && e.type === 'scroll' && inPop(e.target)) { return; }
+                if (self.isOpen()) { self.place(); }
+            };
             document.addEventListener('scroll', replace, true);
             window.addEventListener('resize', replace);
 
