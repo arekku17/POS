@@ -2014,14 +2014,11 @@ describe('SalesController', () => {
       });
     });
 
-    test('cancels the whole sale and keeps a Recycle Bin copy', async () => {
+    test('cancels the whole sale', async () => {
       const res = mockRes();
       await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(salesService.deleteSales).toHaveBeenCalledWith(
-        [VALID_ID],
-        expect.objectContaining({ requireRecycleBackup: true })
-      );
+      expect(salesService.deleteSales).toHaveBeenCalledWith([VALID_ID], expect.any(Object));
     });
 
     test('does not need the super-admin hard delete setting', async () => {
@@ -2068,15 +2065,12 @@ describe('SalesController', () => {
       expect(salesService.deleteSales).not.toHaveBeenCalled();
     });
 
-    test('409 when Recycle Bin is off', async () => {
+    test('still cancels when Recycle Bin is off', async () => {
       salesService.getBranchById.mockResolvedValue({ module_recyclebin_enable: false });
       const res = mockRes();
       await ctrl.voidSale(mockReq({ params: { id: VALID_ID } }), res);
-      expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'Enable Recycle Bin before cancelling sales' })
-      );
-      expect(salesService.deleteSales).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(salesService.deleteSales).toHaveBeenCalled();
     });
 
     test('404 when the sale is not found', async () => {

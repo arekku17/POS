@@ -251,7 +251,7 @@ PosnicPro.sales = {
     cancelSale: function (id) {
         var t = function (key, text) { return PosnicPro.i18n.t(key, text); };
         if (!id || PosnicPro.sales._cancellingSale) return;
-        if (!window.confirm(t('lang_cancel_sale_confirm', 'Cancel this whole sale? Every item goes back to stock and the sale no longer counts in reports or the cash register. A copy stays in the Recycle Bin.'))) return;
+        if (!window.confirm(t('lang_cancel_sale_confirm', 'Cancel this whole sale? Every item goes back to stock and the sale no longer counts in reports or the cash register. If Recycle Bin is on, a copy is kept there.'))) return;
         PosnicPro.requireManagerApproval('void_sale', { saleId: id, prompt: t('lang_cancel_sale_needs_manager', "Cancelling a sale needs a manager's approval.") }, function (approval) {
             var body = {};
             if (approval && approval.approval_token) body.approval_token = approval.approval_token;
@@ -263,8 +263,6 @@ PosnicPro.sales = {
                     text = t('lang_cancel_sale_has_returns', 'This sale already has returned items, so it cannot be cancelled in one step. Return the remaining items instead.');
                 } else if (message === 'Voiding a sale needs manager approval') {
                     text = t('lang_cancel_sale_needs_manager', "Cancelling a sale needs a manager's approval.");
-                } else if (message === 'Enable Recycle Bin before cancelling sales') {
-                    text = t('lang_cancel_sale_needs_recycle_bin', 'Turn on Recycle Bin before cancelling sales, so a copy of the cancelled sale is kept.');
                 } else if (message === 'You do not have permission to cancel sales') {
                     text = t('lang_cancel_sale_no_permission', 'You do not have permission to cancel sales.');
                 }

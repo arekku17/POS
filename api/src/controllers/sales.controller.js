@@ -8656,8 +8656,8 @@ class SalesController extends BaseController {
    * void the kitchen cancel uses, behind the same void_sale approval as the
    * hard delete, but without needing the super-admin-only hard delete
    * setting. A sale that already has returns is refused, because its
-   * returned items are already back in stock, and Recycle Bin must be on so
-   * the cancelled sale can still be looked up or restored.
+   * returned items are already back in stock. A copy goes to the Recycle Bin
+   * when that feature is on (the default); it is not required.
    */
   async voidSale(req, res) {
     try {
@@ -8702,16 +8702,7 @@ class SalesController extends BaseController {
         return this.error(res, 'This sale already has returned items and cannot be cancelled', 409);
       }
 
-      // The sale leaves every list and report, so a restorable copy must be
-      // kept: the same Recycle Bin rule the hard delete follows.
-      const branch = await salesService.getBranchById(BaseModel.currentBranch);
-      if (!branch || ![true, 'true'].includes(branch.module_recyclebin_enable)) {
-        return this.error(res, 'Enable Recycle Bin before cancelling sales', 409);
-      }
-
-      return this.voidAndReverse(req, res, sale, saleId, SaleModel, {
-        requireRecycleBackup: true,
-      });
+      return this.voidAndReverse(req, res, sale, saleId, SaleModel);
     } catch (error) {
       console.error('Error in voidSale:', error);
       return this.error(res, error.message, 500);
@@ -8722,10 +8713,10 @@ class SalesController extends BaseController {
    * The shared void: delete the sale (stock back, register and wallet cleaned,
    * Recycle Bin backup), audit it, then reverse loyalty, coupon and cashback.
    */
-  async voidAndReverse(req, res, sale, saleId, SaleModel, { requireRecycleBackup = false } = {}) {
+  async voidAndReverse(req, res, sale, saleId, SaleModel) {
     try {
       // Use the delete service which handles stock reversal and wallet updates
-      const result = await salesService.deleteSales([saleId], { SaleModel, requireRecycleBackup });
+      const result = await salesService.deleteSales([saleId], { SaleModel });
 
       if (result && result.status === true) {
         await writeSaleAudit(req, 'cancel', sale.sales_id || saleId, 'Sale cancelled', {
