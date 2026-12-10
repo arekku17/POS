@@ -9,6 +9,69 @@ const path = require('path');
 const config = require('../config/config');
 const branchesRepository = require('../repositories/branch.repository');
 
+/* What a new variant borrows from an existing member of its family: the
+   settings the family shares, in the names the create route expects. Per-
+   variant things (name, value, codes, stock, history) are never copied. */
+const FAMILY_TEMPLATE_FIELDS = [
+  'negative_stock',
+  'tax_id',
+  'tax_name',
+  'tax',
+  'tax_type',
+  'tax_method',
+  'category_id',
+  'category_name',
+  'description',
+  'unit',
+  'unit_id',
+  'selling_units',
+  'supplier_id',
+  'supplier_name',
+  'reorder_point',
+  'open_price',
+  'service_unit',
+  'item_weight_machine_based',
+  'purchase_unit',
+  'conversion_factor',
+  'brand',
+  'tags',
+  'icon',
+  'tile_color',
+  'tile_shape',
+  'channel_off',
+  'parcel_details',
+  'ecommerce',
+  'show_on_menu',
+  'diet',
+  'daypart_ids',
+  'modifier_group_ids',
+  'prep_minutes',
+  'prep_note',
+  'goes_with',
+  'nutrition',
+  'food_tags',
+  'menu_marks',
+  'spice_choice',
+  'item_kind',
+  'selling_price',
+  'company_price',
+  'mrp_price',
+  'discount_amount',
+  'discount_percentage',
+];
+function familyTemplate(item) {
+  const out = {};
+  for (const k of FAMILY_TEMPLATE_FIELDS) {
+    if (item[k] !== undefined && item[k] !== null) out[k] = item[k];
+  }
+  out.inventory = item.track_inventory === true || item.track_inventory === 'true';
+  if (item.hsncode) out.hsn_code = item.hsncode;
+  if (item.hsndescription) out.hsn_description = item.hsndescription;
+  if (item.image) out.cover_image = item.image;
+  if (Array.isArray(item.multi_image)) out.image = item.multi_image;
+  return out;
+}
+
 /**
  * Item Service
  * Contains business logic for item operations
@@ -165,14 +228,14 @@ class ItemService {
         page,
         limit,
         sort,
-        ...(includeSummary ? {includeSummary} : {}),
+        ...(includeSummary ? { includeSummary } : {}),
       });
 
       return {
         status: true,
         data: {
           total: result.total,
-          ...(includeSummary ? {summary:result.summary} : {}),
+          ...(includeSummary ? { summary: result.summary } : {}),
           current_page: result.page,
           total_pages: result.totalPages,
           per_page: result.limit,
@@ -527,6 +590,119 @@ class ItemService {
       status: true,
       data: { variant_group_id: String(groupId), created: created.map(String) },
       message: 'Family created: ' + created.length + ' variants.',
+    };
+  }
+
+  /**
+   * Add variants to a family that already exists. Each new variant starts
+   * from an existing member's shared settings (stock tracking, category,
+   * tax, unit, prices, photo...) and the request only has to say what is
+   * different: its value, and optionally price, cost, stock and barcode.
+   * All-or-nothing like createItemFamily.
+   */
+  async addFamilyVariants({ data, branchId, licenseId, user } = {}) {
+    const groupId = String((data && data.group_id) || '').trim();
+    const rows = Array.isArray(data && data.items) ? data.items : [];
+    if (!ObjectId.isValid(groupId)) {
+      return { status: false, data: null, message: 'Not a valid family id' };
+    }
+    if (!rows.length) {
+      return { status: false, data: null, message: 'Add at least one variant.' };
+    }
+    const filter = { variant_group_id: new ObjectId(groupId) };
+    if (licenseId && ObjectId.isValid(String(licenseId))) {
+      filter.license = new ObjectId(String(licenseId));
+    }
+    const collection = await this.repository.getCollection(this.repository.collectionName);
+    const members = await collection.find(filter).sort({ _id: 1 }).toArray();
+    if (!members.length) {
+      return { status: false, data: null, message: 'That family no longer exists.' };
+    }
+    if (members.length + rows.length > 50) {
+      return { status: false, data: null, message: 'At most 50 variants per family.' };
+    }
+    const base = members[0];
+    const axis = String(base.variant_axis || '').trim();
+    const parentName =
+      String(base.variant_parent_name || '').trim() || String(base.name || '').split(' / ')[0];
+    const template = familyTemplate(base);
+
+    const seenValues = new Set(
+      members
+        .map((m) =>
+          String(m.variant_value || '')
+            .trim()
+            .toLowerCase()
+        )
+        .filter(Boolean)
+    );
+    const itemBarcodes = require('../utils/item-barcodes');
+    const seenBarcodes = new Map();
+    const payloads = [];
+    for (const [i, row] of rows.entries()) {
+      const value = String((row && row.variant_value) || '').trim();
+      if (!value) {
+        return { status: false, data: null, message: 'New variant ' + (i + 1) + ' has no value.' };
+      }
+      if (seenValues.has(value.toLowerCase())) {
+        return { status: false, data: null, message: 'Variant "' + value + '" already exists.' };
+      }
+      seenValues.add(value.toLowerCase());
+      for (const barcode of itemBarcodes.codes(row)) {
+        if (seenBarcodes.has(barcode)) {
+          return {
+            status: false,
+            data: null,
+            message: itemBarcodes.conflictMessage(barcode, seenBarcodes.get(barcode)),
+          };
+        }
+        seenBarcodes.set(barcode, row);
+      }
+      const own = {};
+      for (const k of ['selling_price', 'company_price', 'mrp_price', 'barcode_id', 'sku_id']) {
+        if (row[k] !== undefined && row[k] !== null && row[k] !== '') own[k] = row[k];
+      }
+      const tracked = template.inventory === true;
+      payloads.push({
+        ...template,
+        ...own,
+        name: String(row.name || '').trim() || parentName + ' / ' + value,
+        available_quantity: tracked ? parseFloat(row.available_quantity) || 0 : 0,
+        variant_group_id: groupId,
+        variant_axis: axis,
+        variant_value: value,
+        variant_parent_name: parentName,
+      });
+    }
+
+    const created = [];
+    for (const payload of payloads) {
+      const result = await this.addItem({ data: payload, branchId, licenseId, user });
+      const newId =
+        result &&
+        result.status === true &&
+        result.data &&
+        (result.data._id || result.data.id || result.data);
+      if (!result || result.status !== true || !newId) {
+        await this.repository
+          .hardDeleteItems(created, { licenseId })
+          .catch((e) => console.error('Family rollback failed:', e.message));
+        return {
+          status: false,
+          data: { failed_variant: payload.variant_value, rolled_back: created.length },
+          message:
+            'Could not create "' +
+            payload.variant_value +
+            '" - nothing was kept. ' +
+            ((result && result.message) || ''),
+        };
+      }
+      created.push(newId);
+    }
+    return {
+      status: true,
+      data: { variant_group_id: groupId, created: created.map(String) },
+      message: 'Added ' + created.length + ' variants.',
     };
   }
 

@@ -70,6 +70,9 @@ function item(row) {
     availabilityRevision: row.availability_revision || '',
     minimum: Number(row.reorder_point || 0),
     expires: row.items_expiry_date || null,
+    familyId: row.variant_group_id ? String(row.variant_group_id) : '',
+    familyName: String(row.variant_parent_name || ''),
+    familyAxis: String(row.variant_axis || ''),
   };
 }
 async function catalogue(req) {

@@ -448,6 +448,32 @@ class ItemsController extends BaseController {
     }
   }
 
+  /** Add new variants to a family that already exists. */
+  async addFamilyVariants(req, res) {
+    try {
+      if (req.user?.access?.item?.write === false) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const result = await this.service.addFamilyVariants({
+        data: req.body || {},
+        branchId: this.model?.branchId || null,
+        licenseId: this.model?.licenseId || null,
+        user: req.user || {},
+      });
+      if (result && result.status) return this.success(res, result.data, result.message);
+      return this.error(
+        res,
+        result?.message || 'Could not add the variants',
+        400,
+        result?.data || null
+      );
+    } catch (error) {
+      console.error('Error in addFamilyVariants:', error);
+      return this.error(res, error.message, 500);
+    }
+  }
+
   /** The family strip's data: every member of one variant group (V1). */
   async getFamily(req, res) {
     try {

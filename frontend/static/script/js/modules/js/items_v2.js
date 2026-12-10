@@ -64,6 +64,29 @@
         document.getElementById('iv2-family-apply').disabled = false;
         show('iv2-family-status', false);
     }
+    /* Add new values to the edited item's family, e.g. XL to a shirt that
+       only had S, M and L. The server copies the family's shared settings. */
+    function addFamilyVariants() {
+        if (!family) return;
+        var input = document.getElementById('iv2-family-new'), button = document.getElementById('iv2-family-add');
+        var values = input.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+        if (!values.length) { input.focus(); return; }
+        var current = family, sequence = editSequence;
+        button.disabled = true;
+        P.request({ url: 'items/family/variants', method: 'POST', data: JSON.stringify({ group_id: current.groupId,
+            items: values.map(function (v) { return { name: current.parent + ' / ' + v, variant_value: v }; }) }) }, function (r) {
+            button.disabled = false;
+            if (r && r.type === 'success') {
+                input.value = '';
+                P.alert('success', t('lang_iv2_family_added', 'Added {n} variants to "{name}".').replace('{n}', values.length).replace('{name}', current.parent));
+                if (sequence === editSequence) loadFamily(current.item, sequence);
+            } else P.alert('error', (r && r.message) || t('lang_iv2_family_add_failed', 'The variants could not be added.'));
+        }, function (xhr) {
+            button.disabled = false;
+            var message = ''; try { message = JSON.parse(xhr.responseText).message || ''; } catch (_) { /* generic message below */ }
+            P.alert('error', message || t('lang_iv2_family_add_failed', 'The variants could not be added.'));
+        });
+    }
     function loadFamily(item, sequence) {
         hideFamily();
         if (!item || !item.variant_group_id || !document.getElementById('iv2-family')) return;
@@ -74,7 +97,11 @@
                 .map(function (m) { return { id: String(m.id), label: m.variant_value || m.name }; });
             if (!others.length) return;
             var parent = item.variant_parent_name || String(item.name || '').split(' / ')[0];
-            family = { groupId: String(item.variant_group_id), others: others };
+            family = { groupId: String(item.variant_group_id), others: others, item: item, parent: parent };
+            text('iv2-family-new-label', t('lang_iv2_family_add', 'Add variants to "{name}"').replace('{name}', parent));
+            text('iv2-family-add', t('lang_iv2_family_add_button', 'Add'));
+            document.getElementById('iv2-family-new').placeholder = t('lang_iv2_family_add_ph', 'E.g. XL, XXL (comma separated)');
+            text('iv2-family-add-note', t('lang_iv2_family_add_note', 'New variants copy price, stock tracking, category, tax, unit and photo from this family. Their barcode is generated automatically and they start with 0 stock.'));
             text('iv2-family-label', (others.length === 1
                 ? t('lang_iv2_family_apply_one', 'Also apply my changes to the other variant of "{name}"')
                 : t('lang_iv2_family_apply', 'Also apply my changes to the other {n} variants of "{name}"'))
@@ -343,6 +370,13 @@
     function bind() {
         if (bound) return; bound = true;
         var form = document.getElementById('iv2-form'); form.addEventListener('submit', save);
+        var addBox = document.querySelector('#items_v2 .iv2-family-add');
+        if (addBox) {
+            /* Not part of the item being edited: keep it out of dirty checks and drafts. */
+            ['input', 'change', 'focusout'].forEach(function (type) { addBox.addEventListener(type, function (event) { event.stopPropagation(); }); });
+            document.getElementById('iv2-family-add').addEventListener('click', addFamilyVariants);
+            document.getElementById('iv2-family-new').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); addFamilyVariants(); } });
+        }
         form.addEventListener('focusout', function (event) { touched.add(event.target.id); if (!saved && !busy) render(); });
         form.addEventListener('input', function (event) {
             if (event.target.id === 'iv2-name' || event.target.id === 'iv2-price') document.getElementById('iv2-confirm-zero').checked = false;

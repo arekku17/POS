@@ -55,9 +55,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;backgroun
 nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:13px;cursor:pointer}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button[aria-selected=true]{color:var(--primary);font-weight:600}
-form .field{margin-bottom:14px}
-form label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
-form input,form select{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:17px}
+form .field,.sheet .field{margin-bottom:14px}
+form label,.sheet .field label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+form input,form select,.sheet .field input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:17px}
 .row{display:flex;gap:10px}
 .row>*{flex:1;min-width:0}
 .with-btn{display:flex;gap:8px}
@@ -84,6 +84,7 @@ h2{font-size:20px;margin:4px 0 16px}
 .hint b{color:var(--text)}
 .reason{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);margin-bottom:14px;font-size:15px}
 .close{margin-top:10px}
+.add-variant{margin-bottom:14px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;max-width:600px;margin:0 auto;padding:14px 16px;border-radius:14px;color:#fff;background:#1d2433;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:up .18s ease-out}
 .toast.ok{background:var(--ok)}
 .toast.bad{background:var(--bad)}
@@ -244,6 +245,9 @@ h2{font-size:20px;margin:4px 0 16px}
       variantNote: 'Cada variante se guarda como un producto con su propio código de barras.', ownValues: 'Escribir mis propios valores',
       noLists: 'Sin listas guardadas (Inventario > Variantes)', needTwo: 'Elige al menos dos valores de variante.',
       needAxis: 'Escribe el nombre de la variante (ej. Talla).', familyCreated: 'Se crearon {n} variantes de {name}',
+      addVariant: 'Agregar variantes', addVariantTo: 'Nuevas variantes de {name}', newValues: 'Valores nuevos',
+      newValuesPh: 'Ej. XL, XXL (separa con comas)', newValuesNote: 'Copian categoría, impuesto, unidad, foto y control de stock de las variantes que ya tiene. Su código de barras se genera solo.',
+      priceEach: 'Precio', stockEach: 'Stock inicial de cada una', needValue: 'Escribe al menos un valor nuevo.', variantsAdded: 'Se agregaron {n} variantes a {name}',
       photo: 'Foto', gallery: 'Elegir de galería', camera: 'Tomar foto', removePhoto: 'Quitar foto',
       photoSaved: 'Foto guardada: {name}', photoBad: 'No se pudo leer la foto. Prueba con otra.', photoSaving: 'Guardando foto…'
     },
@@ -270,6 +274,9 @@ h2{font-size:20px;margin:4px 0 16px}
       variantNote: 'Each variant is saved as its own product with its own barcode.', ownValues: 'Type my own values',
       noLists: 'No saved lists (Inventory > Variants)', needTwo: 'Choose at least two variant values.',
       needAxis: 'Enter the variant name (e.g. Size).', familyCreated: 'Created {n} variants of {name}',
+      addVariant: 'Add variants', addVariantTo: 'New variants of {name}', newValues: 'New values',
+      newValuesPh: 'E.g. XL, XXL (comma separated)', newValuesNote: 'They copy category, tax, unit, photo and stock tracking from the existing variants. Their barcode is generated automatically.',
+      priceEach: 'Price', stockEach: 'Opening stock for each', needValue: 'Enter at least one new value.', variantsAdded: 'Added {n} variants to {name}',
       photo: 'Photo', gallery: 'Choose from gallery', camera: 'Take photo', removePhoto: 'Remove photo',
       photoSaved: 'Photo saved: {name}', photoBad: 'Could not read the photo. Try another one.', photoSaving: 'Saving photo…'
     }
@@ -529,6 +536,64 @@ h2{font-size:20px;margin:4px 0 16px}
       return false;
     });
   }
+  function addVariants(item) {
+    var parent = item.familyName || String(item.name || '').split(' / ')[0];
+    var weighed = isWeighed(item);
+    var bg = el('div', 'sheet-bg');
+    var sheet = el('div', 'sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(el('div', 'grip'));
+    sheet.appendChild(el('h3', null, t('addVariantTo', { name: parent })));
+    if (item.familyAxis) sheet.appendChild(el('div', 'sub', item.familyAxis));
+    function field(label, input) {
+      var f = el('div', 'field');
+      var l = el('label', null, label);
+      f.appendChild(l); f.appendChild(input);
+      sheet.appendChild(f);
+      return input;
+    }
+    var values = el('input'); values.maxLength = 500; values.placeholder = t('newValuesPh');
+    field(t('newValues'), values);
+    var price = el('input'); price.inputMode = 'decimal'; price.value = String(item.price / 100);
+    field(t('priceEach'), price);
+    var qty = el('input'); qty.inputMode = weighed ? 'decimal' : 'numeric'; qty.placeholder = '0';
+    if (item.tracked) field(t('stockEach'), qty);
+    sheet.appendChild(el('p', 'note', t('newValuesNote')));
+    var save = el('button', 'btn', t('addVariant')); save.type = 'button';
+    sheet.appendChild(save);
+    var cancel = el('button', 'btn secondary close', t('cancel')); cancel.type = 'button';
+    sheet.appendChild(cancel);
+    bg.appendChild(sheet);
+    document.body.appendChild(bg);
+    values.focus();
+    function close() { bg.remove(); }
+    cancel.addEventListener('click', close);
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    save.addEventListener('click', function () {
+      var names = values.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+      if (!names.length) { toast(t('needValue'), 'bad'); values.focus(); return; }
+      var p = num(price.value);
+      if (!isFinite(p)) { toast(t('needPrice'), 'bad'); price.focus(); return; }
+      var q = item.tracked && qty.value.trim() ? num(qty.value) : 0;
+      if (!isFinite(q) || (!weighed && q % 1)) { toast(isFinite(q) ? t('wholeQty') : t('badQty'), 'bad'); qty.focus(); return; }
+      save.disabled = true;
+      api('/items/family/variants', {
+        group_id: item.familyId,
+        items: names.map(function (v) {
+          return { name: parent + ' / ' + v, variant_value: v, selling_price: p, available_quantity: q };
+        })
+      }).then(function () {
+        close();
+        toast(t('variantsAdded', { n: names.length, name: parent }), 'ok');
+        search(query);
+      }).catch(function (e) {
+        save.disabled = false;
+        if (e.status === 403) toast(t('noPermission'), 'bad');
+        else if (e.status !== 401) toast(e.message, 'bad');
+      });
+    });
+  }
   function openItem(item) {
     var weighed = isWeighed(item);
     var have = item.quantity == null ? 0 : item.quantity;
@@ -541,6 +606,11 @@ h2{font-size:20px;margin:4px 0 16px}
     sheet.appendChild(el('h3', null, item.name));
     sheet.appendChild(el('div', 'sub', [item.barcode || item.sku, t('price2', { p: fmtMoney(item.price) })].filter(Boolean).join(' · ')));
     sheet.appendChild(photoPicker(imageUrl(item.image), function (data) { return savePhoto(item, data); }).el);
+    if (item.familyId) {
+      var addV = el('button', 'btn secondary add-variant', '+ ' + t('addVariant')); addV.type = 'button';
+      addV.addEventListener('click', function () { bg.remove(); addVariants(item); });
+      sheet.appendChild(addV);
+    }
     if (!item.tracked) {
       sheet.appendChild(el('div', 'hint', t('untracked')));
       var closeOnly = el('button', 'btn secondary close', t('close')); closeOnly.type = 'button';
