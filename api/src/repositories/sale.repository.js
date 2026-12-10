@@ -2209,9 +2209,16 @@ class SalesRepository {
 
       /** @type {Record<string, any>} */
       const filters = { $and: andConditions };
-      if (data.user_id && mongoose.Types.ObjectId.isValid(data.user_id)) {
-        filters.user_id = new mongoose.Types.ObjectId(data.user_id);
-      }
+      /* "creator" groups by who TOOK each sale (created_by_id, written once
+         when the sale is first saved) instead of who last saved it - the
+         cashier, for an order taken on a phone and charged at the till. */
+      const byCreator = data.group_by === 'creator';
+      const staffFilter =
+        data.user_id && mongoose.Types.ObjectId.isValid(data.user_id)
+          ? new mongoose.Types.ObjectId(data.user_id)
+          : null;
+      if (staffFilter && !byCreator) filters.user_id = staffFilter;
+      const hasCreator = { $ne: [{ $ifNull: ['$created_by_id', ''] }, ''] };
 
       const limit = parseInt(options.limit, 10) > 0 ? parseInt(options.limit, 10) : 5;
       const page = parseInt(options.page, 10) > 0 ? parseInt(options.page, 10) : 1;
@@ -2223,6 +2230,23 @@ class SalesRepository {
       const pipeline = [
         { $unwind: '$items' },
         { $match: filters },
+        {
+          $addFields: byCreator
+            ? {
+                // As text: created_by_id is an ObjectId, user_id a string.
+                staff_id: {
+                  $convert: {
+                    input: { $cond: [hasCreator, '$created_by_id', '$user_id'] },
+                    to: 'string',
+                    onError: '',
+                    onNull: '',
+                  },
+                },
+                staff_name: { $cond: [hasCreator, '$created_by', '$user_name'] },
+              }
+            : { staff_id: '$user_id', staff_name: '$user_name' },
+        },
+        ...(staffFilter && byCreator ? [{ $match: { staff_id: String(staffFilter) } }] : []),
         {
           $addFields: {
             sales_total_num: {
@@ -2236,8 +2260,8 @@ class SalesRepository {
         },
         {
           $group: {
-            _id: { user_id: '$user_id', sale_id: '$_id' },
-            user_name: { $first: '$user_name' },
+            _id: { user_id: '$staff_id', sale_id: '$_id' },
+            user_name: { $first: '$staff_name' },
             tax: { $first: '$tax_num' },
             cost: { $sum: '$company_price_total_num' },
             sales_total: { $first: reportSaleTotal() },
@@ -2263,10 +2287,20 @@ class SalesRepository {
       const [report] = await salesCollection.aggregate(pipeline, { allowDiskUse: true }).toArray();
       const summary = report.totals[0] || { employees: 0, sales: 0, amount: 0 };
       const salesList = report.rows;
+      // Display names instead of login names when grouping by seller.
+      const names = byCreator
+        ? await require('../services/sale-staff')
+            .namesById(
+              db,
+              BaseModel.license,
+              salesList.map((doc) => String((doc._id || {}).user_id || ''))
+            )
+            .catch(() => new Map())
+        : new Map();
       const list = salesList.map((doc) => {
         const id = doc._id || {};
         return {
-          user_name: doc.user_name,
+          user_name: names.get(String(id.user_id || '')) || doc.user_name,
           user_id: id.user_id,
           sales_payment: round(doc.sales_total || 0, 2),
           refund_payment: round(doc.refund_total || 0, 2),

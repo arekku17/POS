@@ -5250,5 +5250,12 @@
   "lang_iv2_family_done": "Applied to the other {n} variants.",
   "lang_iv2_family_partial": "Applied to {done} of {total} variants. Not changed: {list}",
   "lang_iv2_family_not_here": "not found in this branch",
-  "lang_iv2_family_nothing": "Only this variant was changed: nothing you edited is shared with the other variants."
+  "lang_iv2_family_nothing": "Only this variant was changed: nothing you edited is shared with the other variants.",
+  "lang_sale_seller": "Seller",
+  "lang_sale_charged_by": "Charged by",
+  "lang_all_sellers": "All sellers",
+  "lang_all_cashiers": "All cashiers",
+  "lang_group_sales_by": "Group sales by",
+  "lang_group_by_cashier": "Cashier (who charged the sale)",
+  "lang_group_by_seller": "Seller (who took the order)"
 }

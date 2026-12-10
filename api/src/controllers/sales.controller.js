@@ -1158,7 +1158,17 @@ class SalesController extends BaseController {
       const result = await salesService.listSales(filter, options, { SaleModel });
 
       const docs = Array.isArray(result?.results) ? result.results : [];
-      const list = docs.map((doc) => formatSaleListEntry(doc)).filter(Boolean);
+      const entries = docs
+        .map((doc) => ({ doc, row: formatSaleListEntry(doc) }))
+        .filter((entry) => entry.row);
+      // Seller (took the order) and cashier (charged it) by display name.
+      await require('../services/sale-staff').attach(
+        currentConnection(mongoose.connection).db,
+        BaseModel.license,
+        entries.map((entry) => entry.row),
+        (row) => entries.find((entry) => entry.row === row).doc
+      );
+      const list = entries.map((entry) => entry.row);
 
       const total = typeof result?.totalResults === 'number' ? result.totalResults : list.length;
       const totalPages =
@@ -1222,6 +1232,11 @@ class SalesController extends BaseController {
         Object.prototype.hasOwnProperty.call(result, 'status')
       ) {
         if (result.status === true && result.data != null) {
+          await require('../services/sale-staff').attach(
+            currentConnection(mongoose.connection).db,
+            BaseModel.license,
+            result.data
+          );
           return this.success(res, result.data, SUCCESS_MESSAGES.GET_SUCCESSFULLY);
         }
         return this.error(res, ERROR_MESSAGES.SALES_DETAILS_NOT_FOUND, 404, result);
@@ -1437,6 +1452,19 @@ class SalesController extends BaseController {
         { SaleModel }
       );
 
+      // Who took each parked order, so the till can tell them apart.
+      await require('../services/sale-staff').attach(
+        currentConnection(mongoose.connection).db,
+        BaseModel.license,
+        latestSales
+      );
+      latestSales.forEach((row) => {
+        delete row.created_by_id;
+        delete row.created_by;
+        delete row.user_id;
+        delete row.user_name;
+      });
+
       // PHP model encodes the array as JSON string or returns 0
       const latestSaleJson = latestSales.length > 0 ? JSON.stringify(latestSales) : 0;
 
@@ -1475,7 +1503,7 @@ class SalesController extends BaseController {
       const db = currentConnection(mongoose.connection).db;
       const recorded = await db.collection('sales').aggregate(pipeline, { maxTimeMS: 5000 }).toArray();
       let options = recorded;
-      if (['staff', 'seller'].includes(req.query.field)) {
+      if (['staff', 'seller', 'creator'].includes(req.query.field)) {
         const branch = new mongoose.Types.ObjectId(String(branchId));
         const match = { license: new mongoose.Types.ObjectId(String(licenseId)),
           $or: [{ branch_id: branch }, { 'branch_access.branch_id': branch }] };
@@ -4643,6 +4671,8 @@ class SalesController extends BaseController {
       }
 
       const SaleModel = this.model || Sale;
+      // Group by who charged the sale (default) or by who took it.
+      data.group_by = req.query.group_by === 'creator' ? 'creator' : '';
 
       // Delegate to service wrapper so controller does not talk to model directly
       const result = await salesService.userReportPage(data, options, {

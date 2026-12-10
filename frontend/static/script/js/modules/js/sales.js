@@ -576,10 +576,14 @@ PosnicPro.sales = {
                 }
                 $(dialog).off('.salesControls').on('salesOpen.salesControls close.salesControls', placeControls);
                 placeControls();
-                ['seller', 'customer'].forEach(function (key) {
-                    var label = key === 'seller' ? 'Sold by' : 'Customer';
+                /* creator = who took the sale (the seller, kept when someone
+                   else charges it); seller = who charged it, as before. */
+                ['creator', 'seller', 'customer'].forEach(function (key) {
+                    var label = key === 'creator' ? PosnicPro.i18n.t('lang_sale_seller', 'Seller')
+                        : key === 'seller' ? PosnicPro.i18n.t('lang_sale_charged_by', 'Charged by') : 'Customer';
                     var input = $('<input type="text" autocomplete="off" class="form-control form-control-sm">')
-                        .attr('placeholder', key === 'seller' ? 'All sellers' : 'All customers')
+                        .attr('placeholder', key === 'creator' ? PosnicPro.i18n.t('lang_all_sellers', 'All sellers')
+                            : key === 'seller' ? PosnicPro.i18n.t('lang_all_cashiers', 'All cashiers') : 'All customers')
                         .val(facets[key]?.label || '').appendTo(row);
                     var box = group(key, label, input);
                     var clear = $('<button type="button" class="sales-facet-clear">&times;</button>')
@@ -837,6 +841,7 @@ PosnicPro.sales = {
                 var d = { page: self._histPage, limit: self.HIST_PAGE_SIZE, filters: JSON.stringify(filters), include_summary: 'true' };
                 var facets = self._saleFacets || {};
                 if(facets.seller) d.seller = facets.seller.id;
+                if(facets.creator) d.creator = facets.creator.id;
                 if(facets.customer) d.customerLookup = facets.customer.id;
                 if(facets.tender) d.tender = facets.tender;
                 var sv = PosnicPro.listSort.value('sales');
@@ -872,7 +877,7 @@ PosnicPro.sales = {
             var historySort = PosnicPro.listSort.value('sales');
             var timeLabel = historySort === 'recent' ? PosnicPro.i18n.t('lang_order_created', 'Order created') : historySort === 'updated_desc' ? PosnicPro.i18n.t('lang_last_updated', 'Last updated') : PosnicPro.i18n.t('lang_sale_date_time', 'Sale date & time');
             var html = '<div class="table-responsive"><table class="table table-borderless">'
-                + '<thead><tr><th><lang class="lang_bill">Bill #</lang></th><th><lang class="lang_newcustomer_title">Customer</lang></th><th>Sold by</th><th class="sl-col-date">' + esc(timeLabel) + '</th>'
+                + '<thead><tr><th><lang class="lang_bill">Bill #</lang></th><th><lang class="lang_newcustomer_title">Customer</lang></th><th>' + esc(PosnicPro.i18n.t('lang_sale_seller', 'Seller')) + '</th><th class="sl-col-date">' + esc(timeLabel) + '</th>'
                 + (restaurant ? '<th><lang class="lang_table">Table</lang></th>' : '')
                 + '<th class="text-right sl-col-items"><lang class="lang_itemdetail_title">Items</lang></th><th class="text-right"><lang class="lang_total_title">Total</lang></th>'
                 + '<th class="text-center"><lang class="lang_userstatus">Status</lang></th></tr></thead><tbody>';
@@ -896,7 +901,10 @@ PosnicPro.sales = {
                     + ' data-id="' + esc(r._id) + '" style="cursor:pointer;">'
                     + '<td>' + esc(r.sales_id) + '</td>'
                     + '<td>' + esc(r.customer_name || 'Walk-in') + '</td>'
-                    + '<td>' + esc(r.sold_by || '—') + '</td>'
+                    + '<td>' + esc(r.seller_name || r.sold_by || '—')
+                        + (r.cashier_name && r.seller_name && r.cashier_name !== r.seller_name
+                            ? '<br><small class="text-muted">' + esc(PosnicPro.i18n.t('lang_sale_charged_by', 'Charged by')) + ': ' + esc(r.cashier_name) + '</small>' : '')
+                        + '</td>'
                     + '<td class="sl-col-date">' + esc(historyTime ? PosnicPro.convertDate(historyTime) : '-') + '</td>'
                     + (restaurant ? '<td>' + esc(r.table_number || '-') + '</td>' : '')
                     + '<td class="text-right sl-col-items">' + esc(r.number_of_items != null ? r.number_of_items : (r.items || []).length) + '</td>'
@@ -973,7 +981,7 @@ PosnicPro.sales = {
             var d = response.data;
             var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
             $('#sale_peek_title').text(d.sales_id || 'Bill');
-            $('#sale_peek_body').html(PosnicPro.restaurantSaleDetails.render(d) + PosnicPro.sales.buildSaleSheet(d));
+            $('#sale_peek_body').html(PosnicPro.sales.staffLine(d) + PosnicPro.restaurantSaleDetails.render(d) + PosnicPro.sales.buildSaleSheet(d));
             $('#sale_peek_footer').html(
                 '<a href="javascript:void(0)" class="q-muted" style="font-size:13px;"'
                 + ' onclick="$(\'#sale_peek_modal\').modal(\'hide\'); hasher.setHash(\'sales/' + esc(d._id || id) + '\');">'
@@ -1016,6 +1024,22 @@ PosnicPro.sales = {
         if (/^sales\/[0-9a-f]{24}$/i.test(window.location.hash.slice(2))) {
             hasher.setHash('sales');
         }
+    },
+    /*
+     * Who took the sale and who charged it. The seller is the person who
+     * first saved it - for an order taken on a phone, the one who took it;
+     * the cashier is whoever charged it last. Shown once when they are the
+     * same person. Staff-only: this sits above the invoice sheet, not on it.
+     */
+    staffLine: function (d) {
+        var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
+        var seller = String(d.seller_name || '').trim();
+        var cashier = String(d.cashier_name || '').trim();
+        if (!seller && !cashier) return '';
+        var parts = [];
+        if (seller) parts.push('<span><i class="feather icon-user mr-1" aria-hidden="true"></i>' + esc(PosnicPro.i18n.t('lang_sale_seller', 'Seller')) + ': <b>' + esc(seller) + '</b></span>');
+        if (cashier && cashier !== seller) parts.push('<span><i class="feather icon-credit-card mr-1" aria-hidden="true"></i>' + esc(PosnicPro.i18n.t('lang_sale_charged_by', 'Charged by')) + ': <b>' + esc(cashier) + '</b></span>');
+        return '<div class="sale-staff-line" style="display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 14px;margin:0 0 10px;font-size:13px;border:1px solid var(--theme-border-color,#e5e8ef);border-radius:8px;color:var(--theme-text-muted,#5b6577)">' + parts.join('') + '</div>';
     },
     /* The sale as its own INVOICE sheet - the same q-sheet language every
        document in the product wears. */
@@ -1184,7 +1208,7 @@ PosnicPro.sales = {
             + '<button type="button" class="btn btn-sm btn-light" title="Close and show the full list" data-t-title="lang_close_and_show_the_full_list" aria-label="Close" data-t-aria-label="lang_close_title" onclick="PosnicPro.sales.closeDoc();"><i class="feather icon-x"></i></button>'
             + '</div>';
         PosnicPro.sales._correctionSaleId = id;
-        $('#sales_doc').html(toolbar + '<div class="doc-scroll">' + PosnicPro.restaurantSaleDetails.render(d) + PosnicPro.sales.buildSaleSheet(d) + '</div>');
+        $('#sales_doc').html(toolbar + '<div class="doc-scroll">' + PosnicPro.sales.staffLine(d) + PosnicPro.restaurantSaleDetails.render(d) + PosnicPro.sales.buildSaleSheet(d) + '</div>');
         if (window.PosnicPaymentCorrection) PosnicPaymentCorrection.attach(id, d);
     },
     searchItem: function (id) {
@@ -9266,7 +9290,8 @@ PosnicPro.sales.parkedMenu = {
             $(rows).each(function (i, r) {
                 var waited = PosnicPro.sales.parkedAgo(r.parked_at);
                 html += '<tr>' +
-                    '<td>' + esc(r.customer_name || 'Walk-in') + '<br><small class="text-muted">' + esc(r.sales_id || '') + '</small></td>' +
+                    '<td>' + esc(r.customer_name || 'Walk-in') + '<br><small class="text-muted">' + esc(r.sales_id || '')
+                        + (r.seller_name ? ' &middot; ' + esc(PosnicPro.i18n.t('lang_sale_seller', 'Seller')) + ': ' + esc(r.seller_name) : '') + '</small></td>' +
                     '<td class="text-center">' + esc(r.number_of_items) + '</td>' +
                     '<td class="text-center">' + currency + '&nbsp;' + Number(r.total_amount || 0).toFixed(2) + '</td>' +
                     '<td class="text-center"><span class="parked-ago' + (waited.stale ? ' stale' : '') + '" title="' + esc(waited.exact) + '">' + esc(waited.text) + '</span></td>' +

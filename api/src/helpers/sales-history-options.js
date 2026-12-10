@@ -4,10 +4,15 @@ const { BadRequestError } = require('../utils/appError');
 // Older sales may carry an empty user_id while retaining the original creator ID.
 const hasSeller = { $ne: [{ $ifNull: ['$user_id', ''] }, ''] };
 const sellerIdentity = { $cond: [hasSeller, '$user_id', '$created_by_id'] };
+/* Who TOOK the sale: created_by_id is written once, when the sale is first
+   saved, so it survives a held order being charged by someone else. Older
+   sales without it fall back to whoever saved them. */
+const hasCreator = { $ne: [{ $ifNull: ['$created_by_id', ''] }, ''] };
+const creatorIdentity = { $cond: [hasCreator, '$created_by_id', '$user_id'] };
 
 module.exports = function historyOptions({ branchId, licenseId, field, query = '' }) {
   if (
-    !['staff', 'device', 'seller', 'customer'].includes(field) ||
+    !['staff', 'device', 'seller', 'creator', 'customer'].includes(field) ||
     typeof query !== 'string' ||
     query.length > 120
   )
@@ -26,10 +31,15 @@ module.exports = function historyOptions({ branchId, licenseId, field, query = '
       ? ['kitchen_actor.name', 'client.staff_name', 'created_by', 'user_name']
       : ['client.device_id', 'client.device_model']
   );
-  const identity = field === 'seller' ? sellerIdentity : '$customer_id';
-  const party = field === 'seller' || field === 'customer';
+  const identity =
+    field === 'seller' ? sellerIdentity : field === 'creator' ? creatorIdentity : '$customer_id';
+  const party = field === 'seller' || field === 'creator' || field === 'customer';
   const label =
-    field === 'seller' ? { $cond: [hasSeller, '$user_name', '$created_by'] } : '$customer_name';
+    field === 'seller'
+      ? { $cond: [hasSeller, '$user_name', '$created_by'] }
+      : field === 'creator'
+        ? { $cond: [hasCreator, '$created_by', '$user_name'] }
+        : '$customer_name';
   const literal = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return [
     {
@@ -71,3 +81,4 @@ module.exports = function historyOptions({ branchId, licenseId, field, query = '
 };
 
 module.exports.sellerIdentity = sellerIdentity;
+module.exports.creatorIdentity = creatorIdentity;

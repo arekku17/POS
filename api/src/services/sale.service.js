@@ -2717,6 +2717,11 @@ const getLatestSales = async ({ branchId, licenseId, holdOnly }, { SaleModel } =
          waiting. updated first: re-holding a sale touches it, and "waiting
          since the last time anyone looked at it" is the useful figure. */
       parked_at: sale.updated_date || sale.updatedAt || sale.date || sale.created_date || null,
+      // Read by the controller to name the seller; not sent as-is.
+      created_by_id: sale.created_by_id,
+      created_by: sale.created_by,
+      user_id: sale.user_id,
+      user_name: sale.user_name,
     };
   });
 

@@ -58,6 +58,16 @@
                                 <a href="javascript:void(0)" onclick="return PosnicPro.users.accountGoToWebsiteURL(this);" class="btn btn-primary"><lang class="lang_upgrade_to_premium">Upgrade to Premium</lang></a>
                             </div>
                             <div class="tab-pane fade show active" id="user-line" role="tabpanel" aria-labelledby="user-tab-line">
+                                <!-- Who a sale counts for: the cashier who charged it (as
+                                     before) or the seller who took the order. They differ
+                                     for orders taken on a phone and charged at the till. -->
+                                <div class="d-flex align-items-center flex-wrap mb-2" style="gap:8px">
+                                    <label for="user_report_group_by" class="mb-0"><lang class="lang_group_sales_by">Group sales by</lang></label>
+                                    <select id="user_report_group_by" class="form-control form-control-sm" style="width:auto" onchange="PosnicPro.userreport.groupByChanged();">
+                                        <option value="" data-t="lang_group_by_cashier">Cashier (who charged the sale)</option>
+                                        <option value="creator" data-t="lang_group_by_seller">Seller (who took the order)</option>
+                                    </select>
+                                </div>
                                 <p class="text-right" role="status">Employees with sales <strong id="employee-sales-total">—</strong> · Sales <strong id="employee-sale-count">—</strong> · Total <strong id="employee-sale-amount">—</strong></p>
                                 <!-- start table -->
                                 <div class="row reportuser_header">
