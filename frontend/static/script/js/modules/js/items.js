@@ -594,7 +594,7 @@ PosnicPro.items = {
                 { value: 'itemid', label: PosnicPro.i18n.t('lang_sku_title', 'SKU') },
                 { value: 'barcode_id', label: PosnicPro.i18n.t('lang_barcode_title', 'Barcode') }
             ],
-            onChange: function () { PosnicPro.items.loadList(1); }
+            onChange: function () { PosnicPro.items.clearSelection(true); PosnicPro.items.loadList(1); }
         });
         PosnicPro.listSort.mount('items', {
             options: [
@@ -609,7 +609,7 @@ PosnicPro.items = {
                 { v: 'cost_desc', l: PosnicPro.i18n.t('lang_cost_high_to_low', 'Cost: high to low'), i: 'arrow-down' },
                 { v: 'name', l: PosnicPro.i18n.t('lang_name_a_to_z', 'Name A to Z'), i: 'type' }
             ],
-            onChange: function () { PosnicPro.items.loadList(1); }
+            onChange: function () { PosnicPro.items.clearSelection(true); PosnicPro.items.loadList(1); }
         });
     },
 
@@ -657,8 +657,13 @@ PosnicPro.items = {
                 return;
             }
             var cur = PosnicPro.local.get('currencySign');
+            var canPick = self.canBulkDelete();
+            var picked = self.selectedIds();
             var html = '<div class="table-responsive"><table class="table table-borderless">'
-                + '<thead><tr><th style="width:44px;"></th><th><lang class="lang_name_title">Name</lang></th><th class="i-col-sku"><lang class="lang_sku_title">SKU</lang></th>'
+                + '<thead><tr>'
+                + (canPick ? '<th class="i-col-pick" style="width:32px;"><input type="checkbox" class="items-pick-page" aria-label="'
+                    + esc(PosnicPro.i18n.t('lang_select_items_on_this_page', 'Select the items on this page')) + '"></th>' : '')
+                + '<th style="width:44px;"></th><th><lang class="lang_name_title">Name</lang></th><th class="i-col-sku"><lang class="lang_sku_title">SKU</lang></th>'
                 + '<th class="i-col-category"><lang class="lang_newcategory_title">Category</lang></th><th class="i-col-supplier"><lang class="lang_newsupplier_title">Supplier</lang></th>'
                 + '<th class="text-right"><lang class="lang_stock">Stock</lang></th>'
                 + '<th class="text-right i-col-cost"><lang class="lang_companyamount_title">Cost</lang></th>'
@@ -696,6 +701,9 @@ PosnicPro.items = {
                 var taxCell = (Number(r.tax) > 0) ? Number(r.tax) + '%' : '-';
                 html += '<tr class="md-row items-row highlight-select' + (self._openDocId === String(r._id) ? ' is-active' : '') + '"'
                     + ' data-id="' + esc(r._id) + '" style="cursor:pointer;">'
+                    + (canPick ? '<td class="i-col-pick"><input type="checkbox" class="items-pick" value="' + esc(r._id) + '"'
+                        + (picked.indexOf(String(r._id)) !== -1 ? ' checked' : '')
+                        + ' aria-label="' + esc(PosnicPro.i18n.t('lang_select_item', 'Select') + ' ' + (r.name || '')) + '"></td>' : '')
                     + '<td>' + thumb + '</td>'
                     + '<td>' + esc(r.name) + '</td>'
                     + '<td class="i-col-sku">' + esc(r.itemid || '-') + '</td>'
@@ -711,6 +719,7 @@ PosnicPro.items = {
             });
             html += '</tbody></table></div>';
             $('#items_list_rows').html(html);
+            self.syncSelection();
             self.renderPager(Number(data.total) || list.length);
         }, function () {
             $('#items_list_rows').html('<div class="text-center text-muted p-t-20 p-b-20"><lang class="lang_could_not_load_items_try_again">Could not load items - try again.</lang></div>');
@@ -2095,8 +2104,96 @@ PosnicPro.items = {
     exportItems: function () {
         PosnicPro.exportTableData(PosnicPro.items_checkbox, 'items');
     },
-    deleteSelectedItems: function () {
-        PosnicPro.deleteTableData(PosnicPro.items_checkbox, 'items');
+    /*
+     * Delete several items at once from the list.
+     *
+     * Ticked rows live in PosnicPro.items_checkbox and survive paging, so a
+     * clear-out can span pages; a new filter or sort starts over, because a
+     * tick nobody can see any more is how the wrong item gets deleted. The
+     * confirmation always states the count. The server does the same
+     * tombstone delete as the single Delete (DELETE /items, item.delete).
+     */
+    canBulkDelete: function () {
+        return !PosnicPro.aclLoaded() || PosnicPro.checkAccess('item', 'delete');
+    },
+    selectedIds: function () {
+        if (!Array.isArray(PosnicPro.items_checkbox)) PosnicPro.items_checkbox = [];
+        return PosnicPro.items_checkbox;
+    },
+    togglePick: function (id, on) {
+        var ids = PosnicPro.items.selectedIds();
+        var at = ids.indexOf(String(id));
+        if (on && at === -1) ids.push(String(id));
+        if (!on && at !== -1) ids.splice(at, 1);
+    },
+    clearSelection: function (quiet) {
+        PosnicPro.items_checkbox = [];
+        if (!quiet) {
+            $('#items_list_rows .items-pick').prop('checked', false);
+            PosnicPro.items.syncSelection();
+        }
+    },
+    syncSelection: function () {
+        var ids = PosnicPro.items.selectedIds();
+        var boxes = $('#items_list_rows .items-pick');
+        var on = boxes.filter(':checked').length;
+        $('#items_list_rows .items-pick-page')
+            .prop('checked', boxes.length > 0 && on === boxes.length)
+            .prop('indeterminate', on > 0 && on < boxes.length);
+        var bar = $('#items_bulk_bar');
+        if (!ids.length) { bar.hide().empty(); return; }
+        var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
+        var label = ids.length === 1
+            ? PosnicPro.i18n.t('lang_one_item_selected', '1 item selected')
+            : PosnicPro.i18n.t('lang_n_items_selected', '{n} items selected').replace('{n}', ids.length);
+        bar.html('<span><b>' + esc(label) + '</b></span>'
+            + '<button type="button" class="btn btn-sm btn-danger" onclick="PosnicPro.items.bulkDeleteAsk();"><i class="feather icon-trash mr-1"></i>'
+            + esc(PosnicPro.i18n.t('lang_delete_selected', 'Delete selected')) + '</button>'
+            + '<button type="button" class="btn btn-sm btn-light" onclick="PosnicPro.items.clearSelection();">'
+            + esc(PosnicPro.i18n.t('lang_clear_selection', 'Clear selection')) + '</button>').show();
+    },
+    bulkDeleteAsk: function () {
+        var n = PosnicPro.items.selectedIds().length;
+        if (!n) return;
+        var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
+        var question = n === 1
+            ? PosnicPro.i18n.t('lang_delete_one_selected_item', 'Delete 1 item?')
+            : PosnicPro.i18n.t('lang_delete_n_selected_items', 'Delete {n} items?').replace('{n}', n);
+        $('#items_bulk_bar').html('<span><b>' + esc(question) + '</b> '
+            + esc(PosnicPro.i18n.t('lang_bulk_delete_items_note', 'Past sales and purchases keep their lines; only the catalogue entries go.')) + '</span>'
+            + '<button type="button" class="btn btn-sm btn-danger" id="items_bulk_delete_go" onclick="PosnicPro.items.bulkDeleteConfirm();">'
+            + esc(PosnicPro.i18n.t('lang_delete', 'Delete')) + ' (' + n + ')</button>'
+            + '<button type="button" class="btn btn-sm btn-light" onclick="PosnicPro.items.syncSelection();">'
+            + esc(PosnicPro.i18n.t('lang_cancel', 'Cancel')) + '</button>').show();
+        $('#items_bulk_delete_go').trigger('focus');
+    },
+    bulkDeleteConfirm: function () {
+        var ids = PosnicPro.items.selectedIds().slice(0);
+        if (!ids.length) return;
+        $('#items_bulk_delete_go').prop('disabled', true);
+        PosnicPro.request({
+            method: 'DELETE',
+            url: 'items',
+            data: JSON.stringify({ data: ids })
+        }, function (r) {
+            if (r && r.type && r.type !== 'success') {
+                $('#items_bulk_delete_go').prop('disabled', false);
+                return PosnicPro.alert(r.type, r.message || PosnicPro.i18n.t('lang_could_not_delete_the_items', 'Could not delete the items'));
+            }
+            var done = (r && typeof r.data === 'number') ? r.data : ids.length;
+            PosnicPro.alert('success', done === 1
+                ? PosnicPro.i18n.t('lang_one_item_deleted', '1 item deleted')
+                : PosnicPro.i18n.t('lang_n_items_deleted', '{n} items deleted').replace('{n}', done));
+            if (PosnicPro.items._openDocId && ids.indexOf(String(PosnicPro.items._openDocId)) !== -1) {
+                PosnicPro.items.closeDoc();
+            }
+            PosnicPro.items.clearSelection();
+            PosnicPro.items.loadList(1);
+        }, function (xhr) {
+            var resp = {}; try { resp = jQuery.parseJSON(xhr.responseText) || {}; } catch (e) { }
+            $('#items_bulk_delete_go').prop('disabled', false);
+            PosnicPro.alert('error', resp.message || PosnicPro.i18n.t('lang_could_not_delete_the_items', 'Could not delete the items'));
+        });
     },
 
     /*
@@ -5619,6 +5716,23 @@ $('#items_barcodeid').scannerDetection({
 
 $(document).on('click', '#items_list_rows tr.items-row', function () {
     PosnicPro.items.openDoc($(this).data('id'));
+});
+/* Ticking a row must not open it; a click anywhere in the tick cell ticks. */
+$(document).on('click', '#items_list_rows .i-col-pick', function (e) {
+    e.stopPropagation();
+    if (!$(e.target).is('input')) { $(this).find('input')[0].click(); }
+});
+$(document).on('change', '#items_list_rows .items-pick', function () {
+    PosnicPro.items.togglePick(this.value, this.checked);
+    PosnicPro.items.syncSelection();
+});
+$(document).on('change', '#items_list_rows .items-pick-page', function () {
+    var on = this.checked;
+    $('#items_list_rows .items-pick').each(function () {
+        this.checked = on;
+        PosnicPro.items.togglePick(this.value, on);
+    });
+    PosnicPro.items.syncSelection();
 });
 
 

@@ -5419,5 +5419,17 @@
   "lang_bt_printer_busy": "La impresora Bluetooth aún está imprimiendo el ticket anterior.",
   "lang_bt_printer_test_title": "Impresión de prueba",
   "lang_bt_printer_test_body": "La impresora Bluetooth funciona correctamente.",
-  "lang_bt_printer_print_failed": "Falló la impresión por Bluetooth."
+  "lang_bt_printer_print_failed": "Falló la impresión por Bluetooth.",
+  "lang_select_items_on_this_page": "Seleccionar los artículos de esta página",
+  "lang_select_item": "Seleccionar",
+  "lang_one_item_selected": "1 artículo seleccionado",
+  "lang_n_items_selected": "{n} artículos seleccionados",
+  "lang_delete_selected": "Eliminar seleccionados",
+  "lang_clear_selection": "Quitar selección",
+  "lang_delete_one_selected_item": "¿Eliminar 1 artículo?",
+  "lang_delete_n_selected_items": "¿Eliminar {n} artículos?",
+  "lang_bulk_delete_items_note": "Las ventas y compras anteriores conservan sus líneas; solo se quitan del catálogo.",
+  "lang_could_not_delete_the_items": "No se pudieron eliminar los artículos",
+  "lang_one_item_deleted": "1 artículo eliminado",
+  "lang_n_items_deleted": "{n} artículos eliminados"
 }

@@ -5230,5 +5230,17 @@
   "lang_bt_printer_busy": "The Bluetooth printer is still printing the previous receipt.",
   "lang_bt_printer_test_title": "Test print",
   "lang_bt_printer_test_body": "The Bluetooth printer is working.",
-  "lang_bt_printer_print_failed": "Bluetooth printing failed."
+  "lang_bt_printer_print_failed": "Bluetooth printing failed.",
+  "lang_select_items_on_this_page": "Select the items on this page",
+  "lang_select_item": "Select",
+  "lang_one_item_selected": "1 item selected",
+  "lang_n_items_selected": "{n} items selected",
+  "lang_delete_selected": "Delete selected",
+  "lang_clear_selection": "Clear selection",
+  "lang_delete_one_selected_item": "Delete 1 item?",
+  "lang_delete_n_selected_items": "Delete {n} items?",
+  "lang_bulk_delete_items_note": "Past sales and purchases keep their lines; only the catalogue entries go.",
+  "lang_could_not_delete_the_items": "Could not delete the items",
+  "lang_one_item_deleted": "1 item deleted",
+  "lang_n_items_deleted": "{n} items deleted"
 }

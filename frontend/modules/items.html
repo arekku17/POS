@@ -103,7 +103,11 @@
         <div id="items_split">
             <div class="card m-b-30 md-rail" id="items_list_card">
                 <div class="card-body">
-                    <div id="items_list_rows" class="md-rail-rows text-muted"><lang class="lang_loading_items">Loading items ...</lang></div>
+                    <!-- Bulk delete: filled by PosnicPro.items.syncSelection
+                         once rows are ticked, and only for users who may
+                         delete items. -->
+                    <div id="items_bulk_bar" class="p-void-strip" style="display:none;" role="status" aria-live="polite"></div>
+                    <div id="items_list_rows"class="md-rail-rows text-muted"><lang class="lang_loading_items">Loading items ...</lang></div>
                     <div class="q-pager" id="items_list_paging"></div>
                 </div>
             </div>
