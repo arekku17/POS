@@ -2906,6 +2906,16 @@ class ItemRepository extends BaseModel {
       if (categoryId && (typeof categoryId !== 'string' || !ObjectId.isValid(categoryId))) {
         throw new Error('Invalid category');
       }
+      /* Every member of one variant family, in the same row shape as a search
+         - what a picker needs to put the chosen size on an order (tax, unit,
+         stock rules). Scope and visibility are the same as any search. */
+      const variantGroup = params.variantGroup;
+      if (
+        variantGroup &&
+        (typeof variantGroup !== 'string' || !ObjectId.isValid(variantGroup))
+      ) {
+        throw new Error('Invalid variant family');
+      }
 
       const branchId = context.branchId;
       if (!branchId) {
@@ -2998,6 +3008,7 @@ class ItemRepository extends BaseModel {
           { item_status: { $ne: 'instant' } },
           { available_for_sale: { $ne: false } },
           ...(categoryId ? [{ category_id: new ObjectId(categoryId) }] : []),
+          ...(variantGroup ? [{ variant_group_id: new ObjectId(variantGroup) }] : []),
           ...(licenseObjectId ? [{ license: licenseObjectId }] : []),
         ].filter(Boolean),
       };
@@ -3089,6 +3100,9 @@ class ItemRepository extends BaseModel {
               tile_shape: 1,
               plu_code: 1,
               icon: 1,
+              variant_group_id: 1,
+              variant_value: 1,
+              variant_parent_name: 1,
             },
           },
         ])
@@ -3129,6 +3143,9 @@ class ItemRepository extends BaseModel {
         tile_shape: item.tile_shape || '',
         plu_code: item.plu_code || '',
         icon: item.icon || '',
+        variant_group_id: item.variant_group_id ? String(item.variant_group_id) : '',
+        variant_value: item.variant_value || '',
+        variant_parent_name: item.variant_parent_name || '',
       }));
 
       // Exact quick-code hits lead the list - Enter carts them instantly.

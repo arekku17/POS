@@ -896,6 +896,7 @@ class ItemsController extends BaseController {
           type,
           limit,
           ...(req.query.categoryId ? { categoryId: req.query.categoryId } : {}),
+          ...(req.query.variantGroup ? { variantGroup: req.query.variantGroup } : {}),
         },
         {
           branchId: this.model?.branchId || null,
