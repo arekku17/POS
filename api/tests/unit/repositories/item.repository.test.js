@@ -192,6 +192,16 @@ describe('ItemRepository', () => {
       expect(filter).not.toHaveProperty('branch_id');
       expect(filter).not.toHaveProperty('branch_name');
     });
+    test('leaves quick-sale (instant) items out of the list', async () => {
+      await repo.findPage({
+        branchId: FAKE_BRANCH,
+        licenseId: FAKE_LICENSE,
+        filters: { item_status: 'active', $and: [{ category_id: 'c1' }] },
+      });
+      const filter = col.find.mock.calls[0][0];
+      expect(filter.item_status).toBe('active');
+      expect(filter.$and).toEqual([{ category_id: 'c1' }, { item_status: { $ne: 'instant' } }]);
+    });
     test('rethrows error', async () => {
       repo.getCollection.mockRejectedValueOnce(new Error('fail'));
       await expect(repo.findPage({})).rejects.toThrow('fail');
