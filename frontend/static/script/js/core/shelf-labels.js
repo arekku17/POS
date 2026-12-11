@@ -44,8 +44,17 @@
         }
         return { cells: cells, pages: pages, amount: limit, total: total };
     }
+    // Receipt rolls (80/58 mm, printable 72/48 mm) are continuous paper whose
+    // drivers rotate a landscape page, so the browser keeps them portrait. A
+    // die-cut label such as 40 x 30 mm needs its exact size: with "portrait"
+    // Chrome turns the driver's 4X3CM paper into 30 x 40 mm and shrinks the label.
+    function pageSize(s, browserPrint) {
+        if (s.paper === 'a4') return 'A4';
+        if (browserPrint && (s.width === 72 || s.width === 48)) return 'portrait';
+        return s.width + 'mm ' + s.height + 'mm';
+    }
     function css(s, g, browserPrint) {
-        return '@page{size:' + (s.paper === 'a4' ? 'A4' : browserPrint ? 'portrait' : s.width + 'mm ' + s.height + 'mm') + ';margin:0}' +
+        return '@page{size:' + pageSize(s, browserPrint) + ';margin:0}' +
             'html,body{margin:0;padding:0}*{box-sizing:border-box}.sl-sheet{width:' + g.width + 'mm;height:' + g.height + 'mm;' +
             'padding:' + (s.paper === 'a4' ? s.margin : 0) + 'mm;display:grid;grid-template-columns:repeat(' + g.columns + ',' + s.width + 'mm);' +
             'grid-template-rows:repeat(' + g.rows + ',' + s.height + 'mm);gap:' + (s.paper === 'a4' ? s.gap : 0) + 'mm;break-after:page;overflow:hidden}' +

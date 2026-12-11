@@ -365,6 +365,16 @@ test('web roll printing opens the browser print helper and recovers from an inva
     dom.window.close();
 });
 
+test('web printing of a die-cut 40 x 30 mm label keeps its exact page size', async () => {
+    const { dom, w, $, next, getPrint } = setup();
+    w.PosnicShelfLabels.open('0'); await tick();
+    $('#sl-preset').val('label40').trigger('change'); await tick();
+    next(); next(); next();
+    $('#sl-print')[0].click(); await tick();
+    assert.match(getPrint().style, /@page\{size:40mm 30mm;margin:0\}/);
+    dom.window.close();
+});
+
 test('missing web print component explains how to recover', async () => {
     const { dom, w, $, next } = setup();
     w.PosnicShelfLabels.open('0'); await tick(); next(); next(); next();
