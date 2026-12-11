@@ -618,36 +618,74 @@ h2{font-size:20px;margin:4px 0 16px}
       toast(t('variantsFailed'), 'warn');
     });
   }
-  var typing;
-  $('q').addEventListener('input', function () {
+  var typing, lastTyped = '';
+  $('q').addEventListener('input', function (e) {
     clearTimeout(typing);
     var v = this.value.trim();
-    typing = setTimeout(function () { search(v); }, 300);
+    /* A code that arrives whole (a QR or barcode reader, the phone's text
+       scanner, a paste) is looked up as a code straight away; typing by
+       hand waits for a pause and searches. */
+    var whole = v.length >= 4 && /^\S+$/.test(v) && (v.length - lastTyped.length >= 4 ||
+      (e && /^insert(FromPaste|ReplacementText|FromDrop)$/.test(e.inputType || '')));
+    lastTyped = v;
+    if (whole) { typing = setTimeout(function () { byCode(v); }, 60); return; }
+    typing = setTimeout(function () {
+      search(v).then(function (rows) { if (query === v) pickExact(rows, v); });
+    }, 300);
   });
   $('q').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { clearTimeout(typing); byCode(this.value.trim()); this.blur(); }
   });
   $('more').addEventListener('click', function () { search(query, true); });
 
-  /* A scanned or typed code: exact barcode first, so one beep adds one item. */
+  /* A scanned or typed code: exact barcode first. The product it names -
+     the exact size, for a product with sizes - opens straight on its
+     quantity and price sheet. */
   function byCode(code) {
     if (!code) { search(''); return; }
+    clearTimeout(typing);
+    var mine = ++seq;
     api('items/getOnlineItemsAjaxList?type=barcode&query=' + encodeURIComponent(code)).then(function (r) {
+      if (mine !== seq) return;
       var rows = (r && r.suggestions) || [];
       if (rows.length === 1) {
-        $('q').value = '';
-        search('');
-        if (rows[0].open_price) openItem(rows[0]);
-        else addOne(rows[0]);
+        selectScanned(rows[0]);
       } else if (rows.length > 1) {
+        query = code;
         render(rows);
       } else {
-        search(code);
+        fallback();
       }
     }).catch(function (e) {
-      if (e.status === 404) search(code);
+      if (e.status === 404) { if (mine === seq) fallback(); }
       else if (e.status !== 401) toast(e.message, 'bad');
     });
+    /* No barcode matched: a normal search, still opening the product when
+       one result carries exactly this code (its item code, for one). */
+    function fallback() {
+      search(code).then(function (rows) { if (query === code) pickExact(rows, code); });
+    }
+  }
+  function codesOf(item) {
+    return [item.barcode_id, item.item_code, item.itemid, item.short_code]
+      .concat(Array.isArray(item.barcodes) ? item.barcodes : [])
+      .map(function (c) { return String(c == null ? '' : c).trim().toLowerCase(); })
+      .filter(Boolean);
+  }
+  /* Exactly one result whose code IS what was typed or scanned: open it. */
+  function pickExact(rows, code) {
+    var want = String(code || '').trim().toLowerCase();
+    if (!want || document.querySelector('.sheet-bg')) return;
+    var hits = (rows || []).filter(function (r) { return codesOf(r).indexOf(want) !== -1; });
+    if (hits.length === 1) selectScanned(hits[0]);
+  }
+  function selectScanned(item) {
+    $('q').value = '';
+    lastTyped = '';
+    search('');
+    if (document.querySelector('.sheet-bg')) return;
+    if (stockLimit(item) <= 0) { toast(t('noStockItem', { name: itemName(item) }), 'bad'); return; }
+    openItem(item);
   }
   /* A tracked product cannot be ordered beyond what is on hand, unless the
      product itself allows selling below zero. */
@@ -662,15 +700,6 @@ h2{font-size:20px;margin:4px 0 16px}
     if (qty <= limit) return true;
     toast(limit <= 0 ? t('noStockItem', { name: name }) : t('maxStock', { n: fmtQty(limit) }), 'bad');
     return false;
-  }
-  function addOne(item) {
-    var line = lineFor(item.item_id);
-    if (!withinStock(itemName(item), stockLimit(item), round3((line ? line.qty : 0) + 1))) return;
-    if (line) line.qty = round3(line.qty + 1);
-    else cart.push(toLine(item, 1, Number(item.selling_price) || 0));
-    persist();
-    if (navigator.vibrate) navigator.vibrate(40);
-    toast(t('added', { name: itemName(item) }), 'ok');
   }
   function toLine(item, qty, price) {
     return {
