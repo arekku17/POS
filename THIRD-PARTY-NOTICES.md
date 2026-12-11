@@ -122,6 +122,19 @@ cdnjs.cloudflare.com at run time, which meant the main application window
 executed a third party's script on every launch with no integrity check, and
 barcode printing did not work offline. It is vendored now, with its notice.
 
+## ZXing for JavaScript
+
+**Shipped as:** `frontend/static/script/vendor/zxing/`, copied by the frontend
+build into `frontend/public/script/vendor/zxing/`
+**Version:** @zxing/library 0.23.0 (UMD build, source-map comment removed)
+**Copyright:** © ZXing authors
+**Licence:** Apache-2.0 — full text in `LICENSE` beside the file
+**Upstream:** <https://github.com/zxing-js/library>
+
+Reads barcodes and shelf-label QR codes from the camera on the phone
+order-taker page when the browser has no built-in `BarcodeDetector`, as on
+Safari for iPhone. Loaded only when the scan button is used there.
+
 ## ESC/POS Encoder
 
 **Shipped as:** `frontend/static/script/vendor/esc-pos-encoder/`, copied by

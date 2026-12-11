@@ -129,7 +129,7 @@ h2{font-size:20px;margin:4px 0 16px}
 .toast.warn{background:var(--warn)}
 .scanner{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column}
 .scanner video{flex:1;width:100%;object-fit:cover;min-height:0}
-.scanner .frame{position:absolute;left:12%;right:12%;top:32%;height:22%;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+.scanner .frame{position:absolute;left:12%;right:12%;top:24%;height:34%;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
 .scanner .bar{padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:#000;color:#fff;text-align:center}
 .scanner .bar p{margin:0 0 12px;opacity:.85}
 .spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
@@ -257,7 +257,7 @@ h2{font-size:20px;margin:4px 0 16px}
       stock: 'Stock {n}', noStock: 'Sin stock', noStockItem: '{name} no tiene stock', maxStock: 'Solo hay {n} en stock', walkIn: 'Mostrador', parkedOk: 'Pedido enviado a caja',
       parkedSub: 'Pide al cliente que pase a caja y diga:', parkedRef: 'Folio', newOrder: 'Nuevo pedido',
       confirmClear: '¿Vaciar el pedido?', clearSub: 'Se quitarán todos los productos del pedido.', clearYes: 'Vaciar', noWaiting: 'No hay pedidos en espera.', waited: 'hace {n} min', justNow: 'ahora',
-      waitedH: 'hace {n} h', noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras', close: 'Cerrar',
+      waitedH: 'hace {n} h', noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras o QR', close: 'Cerrar',
       network: 'Sin conexión con el servidor.', noPermission: 'Tu usuario no tiene permiso para registrar ventas.',
       notFound: 'No hay ningún producto con el código {code}.', byPhone: 'Tomado en celular'
     },
@@ -276,7 +276,7 @@ h2{font-size:20px;margin:4px 0 16px}
       stock: 'Stock {n}', noStock: 'Out of stock', noStockItem: '{name} is out of stock', maxStock: 'Only {n} in stock', walkIn: 'Walk-in', parkedOk: 'Order sent to the till',
       parkedSub: 'Ask the customer to go to the till and give:', parkedRef: 'Reference', newOrder: 'New order',
       confirmClear: 'Clear the order?', clearSub: 'Every product will be removed from the order.', clearYes: 'Clear', noWaiting: 'Nothing is waiting.', waited: '{n} min ago', justNow: 'just now',
-      waitedH: '{n} h ago', noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode', close: 'Close',
+      waitedH: '{n} h ago', noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode or QR code', close: 'Close',
       network: 'Cannot reach the server.', noPermission: 'Your user cannot record sales.',
       notFound: 'No product has the code {code}.', byPhone: 'Taken on phone'
     }
@@ -1010,12 +1010,62 @@ h2{font-size:20px;margin:4px 0 16px}
   $('refresh').addEventListener('click', loadWaiting);
 
   /* ----------------------------------------------------------- scanner --- */
-  var canScan = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  /* The camera reads barcodes and the shelf-label QR codes. A label's QR holds
+     the plain text of the product's barcode, falling back to its SKU or item
+     code (shelf-labels.js), so whatever is read goes into the search box and
+     is searched like typed text. Chrome on Android reads codes natively with
+     BarcodeDetector; Safari on iPhone has none, so the vendored ZXing decoder
+     is loaded on first use instead. */
+  var canScan = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   document.querySelectorAll('.scan-only').forEach(function (b) { b.hidden = !canScan; });
+  var zxingLoad;
+  function zxingDetector() {
+    zxingLoad = zxingLoad || new Promise(function (resolve, reject) {
+      if (window.ZXing) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = 'script/vendor/zxing/zxing.min.js'; s.charset = 'utf-8';
+      s.onload = resolve;
+      s.onerror = function () { zxingLoad = null; reject(Error('zxing')); };
+      document.head.appendChild(s);
+    });
+    return zxingLoad.then(function () {
+      var Z = window.ZXing, F = Z.BarcodeFormat, hints = new Map();
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.QR_CODE, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR, F.DATA_MATRIX]);
+      hints.set(Z.DecodeHintType.TRY_HARDER, true);
+      var reader = new Z.MultiFormatReader();
+      reader.setHints(hints);
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      return {
+        detect: function (video) {
+          var w = video.videoWidth, h = video.videoHeight;
+          if (!w || !h) return Promise.resolve([]);
+          var k = Math.min(1, 1024 / Math.max(w, h));
+          canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          try {
+            var bitmap = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+            return Promise.resolve([{ rawValue: reader.decodeWithState(bitmap).getText() }]);
+          } catch (_) {
+            return Promise.resolve([]); // nothing readable in this frame
+          } finally {
+            reader.reset();
+          }
+        }
+      };
+    });
+  }
+  function makeDetector() {
+    if (!('BarcodeDetector' in window)) return zxingDetector();
+    return BarcodeDetector.getSupportedFormats().then(function (formats) {
+      if (!formats || !formats.length) return zxingDetector();
+      return new BarcodeDetector({ formats: formats });
+    }).catch(zxingDetector);
+  }
   function scan(done) {
     var stream, stopped = false, detector;
     var box = el('div', 'scanner');
-    var video = el('video'); video.setAttribute('playsinline', ''); video.muted = true;
+    var video = el('video'); video.setAttribute('playsinline', ''); video.setAttribute('autoplay', ''); video.muted = true;
     box.appendChild(video);
     box.appendChild(el('div', 'frame'));
     var bar = el('div', 'bar');
@@ -1030,28 +1080,34 @@ h2{font-size:20px;margin:4px 0 16px}
       box.remove();
     }
     closeBtn.addEventListener('click', stop);
-    BarcodeDetector.getSupportedFormats().then(function (formats) {
-      detector = new BarcodeDetector(formats && formats.length ? { formats: formats } : undefined);
-      return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    }).then(function (s) {
+    /* Ask for the camera first, inside the tap, so Safari shows its prompt. */
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
       stream = s;
       if (stopped) { stop(); return; }
       video.srcObject = s;
-      return video.play().then(loop);
-    }).catch(function () { stop(); toast(t('noCamera'), 'bad'); });
+      return Promise.all([video.play(), makeDetector()]).then(function (r) { detector = r[1]; loop(); });
+    }).catch(function () { if (!stopped) { stop(); toast(t('noCamera'), 'bad'); } });
     function loop() {
       if (stopped) return;
       detector.detect(video).then(function (codes) {
-        var hit = codes && codes.find(function (c) { return c.rawValue; });
+        if (stopped) return;
+        var hit = codes && codes.find(function (c) { return c.rawValue && c.rawValue.trim(); });
         if (hit) {
           if (navigator.vibrate) navigator.vibrate(60);
           stop();
           done(hit.rawValue.trim());
-        } else setTimeout(loop, 180);
+        } else setTimeout(loop, 150);
       }).catch(function () { setTimeout(loop, 400); });
     }
   }
-  $('scan-btn').addEventListener('click', function () { scan(byCode); });
+  /* A scan fills the search box and searches, the same as typing the code. */
+  $('scan-btn').addEventListener('click', function () {
+    scan(function (code) {
+      clearTimeout(typing);
+      $('q').value = code;
+      search(code);
+    });
+  });
 
   /* -------------------------------------------------------------- boot --- */
   search('').then(function () { if ($('view-login').hidden) show('products'); });
