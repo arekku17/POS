@@ -31,7 +31,13 @@ header a{color:var(--primary);font-size:14px;text-decoration:none;border:1px sol
 @media (max-width:767px){header{min-height:59px}header a[data-w="panel"]{display:none}}
 main{padding:16px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .search{display:flex;gap:8px;position:sticky;top:64px;z-index:4;background:var(--bg);padding:4px 0 12px}
-.search input{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:17px}
+.search input{width:100%;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 48px 0 16px;background:var(--card);font-size:17px}
+.search-box{position:relative;flex:1;min-width:0}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.clear-btn{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--muted,#8a8f98);display:grid;place-items:center;cursor:pointer;padding:0}
+.clear-btn span{width:22px;height:22px;border-radius:50%;background:currentColor;display:grid;place-items:center}
+.clear-btn svg{width:12px;height:12px;stroke:#fff}
+.search input:placeholder-shown + .clear-btn{display:none}
 .icon-btn{width:52px;height:52px;flex:none;border:0;border-radius:14px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;cursor:pointer}
 .icon-btn svg{width:26px;height:26px}
 .list{display:flex;flex-direction:column;gap:10px}
@@ -157,7 +163,10 @@ h2{font-size:20px;margin:4px 0 16px}
   <!-- Find / count -->
   <section id="view-stock" hidden>
     <div class="search">
-      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" data-wp="searchPh" placeholder="Buscar o escanear código">
+      <div class="search-box">
+        <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" data-wp="searchPh" placeholder="Buscar o escanear código">
+        <button class="clear-btn" id="q-clear" type="button" aria-label="Borrar búsqueda" data-wa="clearSearch"><span><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button>
+      </div>
       <button class="icon-btn scan-only" id="scan-btn" type="button" aria-label="Escanear" data-wa="scan">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
       </button>
@@ -224,7 +233,7 @@ h2{font-size:20px;margin:4px 0 16px}
   var WORDS = {
     es: {
       title: 'Inventario', panel: 'Panel', loginNeeded: 'Inicia sesión para usar el inventario.', login: 'Iniciar sesión',
-      loginBack: 'Después vuelve a esta página.', searchPh: 'Buscar o escanear código', scan: 'Escanear', more: 'Ver más',
+      loginBack: 'Después vuelve a esta página.', searchPh: 'Buscar o escanear código', scan: 'Escanear', clearSearch: 'Borrar búsqueda', more: 'Ver más',
       newTitle: 'Nuevo producto', name: 'Nombre *', barcode: 'Código de barras', price: 'Precio venta *', cost: 'Costo',
       category: 'Categoría', unit: 'Unidad', tax: 'Impuesto', tracked: 'Controlar stock', opening: 'Stock inicial',
       weighed: 'Se vende por peso (acepta decimales)', save: 'Guardar producto', tabStock: 'Inventario', tabNew: 'Nuevo',
@@ -253,7 +262,7 @@ h2{font-size:20px;margin:4px 0 16px}
     },
     en: {
       title: 'Stock', panel: 'Dashboard', loginNeeded: 'Sign in to use stock.', login: 'Sign in',
-      loginBack: 'Then come back to this page.', searchPh: 'Search or scan a code', scan: 'Scan', more: 'Show more',
+      loginBack: 'Then come back to this page.', searchPh: 'Search or scan a code', scan: 'Scan', clearSearch: 'Clear search', more: 'Show more',
       newTitle: 'New product', name: 'Name *', barcode: 'Barcode', price: 'Selling price *', cost: 'Cost',
       category: 'Category', unit: 'Unit', tax: 'Tax', tracked: 'Track stock', opening: 'Opening stock',
       weighed: 'Sold by weight (allows decimals)', save: 'Save product', tabStock: 'Stock', tabNew: 'New',
@@ -521,6 +530,13 @@ h2{font-size:20px;margin:4px 0 16px}
     if (e.key === 'Enter') { clearTimeout(typing); search(this.value.trim()); this.blur(); }
   });
   $('more').addEventListener('click', function () { search(query, true); });
+  /* The X inside the search box empties it and shows the full list again. */
+  $('q-clear').addEventListener('click', function () {
+    clearTimeout(typing);
+    $('q').value = '';
+    search('');
+    $('q').focus();
+  });
 
   /* --------------------------------------------------------- item sheet --- */
   function savePhoto(item, data) {
