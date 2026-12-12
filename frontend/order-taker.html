@@ -1012,8 +1012,8 @@ h2{font-size:20px;margin:4px 0 16px}
   /* ----------------------------------------------------------- scanner --- */
   /* The camera reads barcodes and the shelf-label QR codes. A label's QR holds
      the plain text of the product's barcode, falling back to its SKU or item
-     code (shelf-labels.js), so whatever is read goes into the search box and
-     is searched like typed text. Chrome on Android reads codes natively with
+     code (shelf-labels.js), so whatever is read is looked up by byCode, like
+     a code typed into the search box. Chrome on Android reads codes natively with
      BarcodeDetector; Safari on iPhone has none, so the vendored ZXing decoder
      is loaded on first use instead. */
   var canScan = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -1100,12 +1100,14 @@ h2{font-size:20px;margin:4px 0 16px}
       }).catch(function () { setTimeout(loop, 400); });
     }
   }
-  /* A scan fills the search box and searches, the same as typing the code. */
+  /* A scan is looked up as a code: the exact product it names - the exact
+     size, for a product with sizes - opens on its quantity and price sheet. */
   $('scan-btn').addEventListener('click', function () {
     scan(function (code) {
       clearTimeout(typing);
       $('q').value = code;
-      search(code);
+      lastTyped = code;
+      byCode(code);
     });
   });
 
