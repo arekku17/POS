@@ -62,6 +62,7 @@ async function options(req) {
       rate: Number(r.rate ?? r.tax_value ?? 0),
     })),
     trackStock: c.branch.item_stock_default === 'track_quantities',
+    autoPrintLabels: c.branch.inventory_policy?.autoPrintLabels === true,
     truncated: [categories, suppliers, taxes, units].some((rows) => rows.length > 1000),
   };
 }
@@ -292,11 +293,37 @@ async function create(req, deps = {}) {
       reason: 'inventory',
     });
     require('../sync/nudge').nudgeSyncAgent();
+    let labelPrintJob = { queued: false, totalLabels: 0, jobIds: [] };
+    const shouldPrintLabels =
+      b.printLabels === true ||
+      (b.printLabels !== false && c.branch.inventory_policy?.autoPrintLabels === true);
+    if (shouldPrintLabels) {
+      try {
+        labelPrintJob = await require('./shelf-label-station').queueLabelsForItems(
+          {
+            db: req.db,
+            branch: c.branch,
+            branchId: c.branchId,
+            licenseId: c.license,
+            items: [saved],
+            labelsPerUnit: b.labelsPerUnit,
+            actor: saved.created_by || String(req.user.username || c.userId),
+            source: 'stock.html',
+            ticketKey: 'stock-label:' + String(saved._id),
+            printUntracked: b.printLabels === true,
+          },
+          deps.labelDeps
+        );
+      } catch (err) {
+        console.error('Shelf label queue failed after product create:', err.message);
+      }
+    }
     return {
       shopId: c.shopId,
       branchId: String(c.branchId),
       staffId: String(c.userId),
       item: inventory.item(saved),
+      labelPrintJob,
       confirmedAt: new Date().toISOString(),
     };
   });

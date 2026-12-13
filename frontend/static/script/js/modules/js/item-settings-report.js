@@ -24,6 +24,7 @@
             PosnicPro.get('mobile/v1/inventory/policy', function (r) {
                 if (!Array.isArray(r.approvalActions)) return;
                 $('#mobile_inventory_enabled').prop('checked', r.enabled === true).prop('disabled', !r.canManage);
+                $('#mobile_inventory_auto_print_labels').prop('checked', r.autoPrintLabels === true).prop('disabled', !r.canManage);
                 $('.inventory-approval-mode').each(function () { $(this).prop('checked', r.approvalActions.indexOf($(this).val()) >= 0).prop('disabled', !r.canManage); });
                 $('#inventory_approval_save').prop('disabled', !r.canManage);
             });
@@ -106,7 +107,7 @@
 $(document).on('click', '#inventory_approval_save', function () {
     var button = $(this).prop('disabled', true);
     var approvalActions = $('.inventory-approval-mode:checked').map(function () { return $(this).val(); }).get();
-    PosnicPro.post({url:'mobile/v1/inventory/policy', data:JSON.stringify({enabled:$('#mobile_inventory_enabled').prop('checked'),approvalActions:approvalActions})}, function (r) {
+    PosnicPro.post({url:'mobile/v1/inventory/policy', data:JSON.stringify({enabled:$('#mobile_inventory_enabled').prop('checked'),autoPrintLabels:$('#mobile_inventory_auto_print_labels').prop('checked')===true,approvalActions:approvalActions})}, function (r) {
         button.prop('disabled', false);
         PosnicPro.alert(Array.isArray(r.approvalActions) ? 'success' : 'error', Array.isArray(r.approvalActions) ? PosnicPro.i18n.t('lang_inventory_policy_saved', 'Inventory policy saved.') : PosnicPro.i18n.t('lang_could_not_save_inventory_policy', 'Could not save inventory policy.'));
     }, function () { button.prop('disabled', false); PosnicPro.alert('error', PosnicPro.i18n.t('lang_could_not_save_inventory_policy', 'Could not save inventory policy.')); });

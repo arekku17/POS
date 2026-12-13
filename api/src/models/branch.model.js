@@ -106,12 +106,14 @@ const branchSchema = new Schema(
     catalogue_sharing_error: { type: String },
     inventory_policy: {
       enabled: { type: Boolean, default: true },
+      autoPrintLabels: { type: Boolean, default: false },
       approvalActions: {
         type: [String],
         enum: ['count', 'receive', 'damage', 'loss'],
         default: [],
       },
     },
+    shelf_label_layout: { type: Schema.Types.Mixed, default: null },
     stock_management: { type: Boolean, default: false },
     stock_management_log: { type: Boolean, default: false },
     sale_inline_editor: { type: Boolean, default: false },

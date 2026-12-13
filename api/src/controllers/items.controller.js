@@ -435,7 +435,10 @@ class ItemsController extends BaseController {
         licenseId: this.model?.licenseId || null,
         user: req.user || {},
       });
-      if (result && result.status) return this.success(res, result.data, result.message);
+      if (result && result.status) {
+        await this._maybeQueueFamilyLabels(req, result, { action: 'create' });
+        return this.success(res, result.data, result.message);
+      }
       return this.error(
         res,
         result?.message || 'Could not create the family',
@@ -461,7 +464,10 @@ class ItemsController extends BaseController {
         licenseId: this.model?.licenseId || null,
         user: req.user || {},
       });
-      if (result && result.status) return this.success(res, result.data, result.message);
+      if (result && result.status) {
+        await this._maybeQueueFamilyLabels(req, result, { action: 'add' });
+        return this.success(res, result.data, result.message);
+      }
       return this.error(
         res,
         result?.message || 'Could not add the variants',
@@ -3101,6 +3107,206 @@ class ItemsController extends BaseController {
       console.error('Error in aiSpend:', error);
       /* A meter that cannot be read is not a broken settings page. */
       return this.success(res, { features: [] });
+    }
+  }
+
+  async _maybeQueueFamilyLabels(req, result, { action = 'create' } = {}) {
+    try {
+      const body = req.body || {};
+      const createdIds = Array.isArray(result?.data?.created) ? result.data.created : [];
+      if (!createdIds.length) return;
+      const printExplicit = body.print_labels;
+      if (printExplicit === false) return;
+      const db = await require('../models/base.model').getDb();
+      const branchId = this.model?.branchId || null;
+      const licenseId = this.model?.licenseId || null;
+      const { ObjectId } = require('mongodb');
+      if (!branchId || !licenseId) return;
+      const branch = await db.collection('branches').findOne({
+        _id: new ObjectId(String(branchId)),
+        license: new ObjectId(String(licenseId)),
+      });
+      if (!branch) return;
+      const autoEnabled = branch.inventory_policy?.autoPrintLabels === true;
+      const shouldPrint =
+        printExplicit === true || (body.source === 'stock' && autoEnabled);
+      if (!shouldPrint) return;
+      const itemIds = createdIds
+        .filter((id) => ObjectId.isValid(String(id)))
+        .map((id) => new ObjectId(String(id)));
+      if (!itemIds.length) return;
+      const items = await db
+        .collection('items')
+        .find({
+          _id: { $in: itemIds },
+          branch_id: new ObjectId(String(branchId)),
+          license: new ObjectId(String(licenseId)),
+        })
+        .toArray();
+      if (!items.length) return;
+      const actor = String(req.user?.username || req.user?.name || req.user?._id || '');
+      const groupKey = String(result?.data?.variant_group_id || body.group_id || '');
+      const labelPrintJob = await require('../services/shelf-label-station').queueLabelsForItems({
+        db,
+        branch,
+        branchId,
+        licenseId,
+        items,
+        labelsPerUnit: body.labels_per_unit,
+        actor,
+        source: body.source === 'stock' ? 'stock.html' : 'dashboard',
+        ticketKey: `stock-label-family:${action}:${groupKey}:${createdIds.join(',')}`,
+        printUntracked: printExplicit === true,
+      });
+      if (result.data && typeof result.data === 'object') {
+        result.data.labelPrintJob = labelPrintJob;
+      }
+    } catch (error) {
+      console.error('Error queuing family shelf labels:', error.message);
+    }
+  }
+
+  async shelfLabelConfig(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const db = await require('../models/base.model').getDb();
+      const data = await require('../services/shelf-label-station').getConfig({
+        db,
+        branchId: this.model?.branchId,
+        licenseId: this.model?.licenseId,
+        user: req.user,
+      });
+      return this.success(res, data, 'success');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async saveShelfLabelLayout(req, res) {
+    try {
+      if (!this.checkPermission('item', 'write', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const db = await require('../models/base.model').getDb();
+      const data = await require('../services/shelf-label-station').saveLayout({
+        db,
+        branchId: this.model?.branchId,
+        licenseId: this.model?.licenseId,
+        layout: req.body?.layout || req.body,
+      });
+      return this.success(res, data, 'Saved');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async saveShelfLabelPolicy(req, res) {
+    try {
+      const role = String(req.user?.usertype || req.user?.role || '').toLowerCase();
+      if (!['owner', 'admin', 'super_admin'].includes(role)) {
+        return this.error(res, 'An administrator must change inventory policy.', 403);
+      }
+      await this.ensureContext(req);
+      const db = await require('../models/base.model').getDb();
+      const data = await require('../services/shelf-label-station').savePolicy({
+        db,
+        branchId: this.model?.branchId,
+        licenseId: this.model?.licenseId,
+        autoPrintLabels: req.body?.autoPrintLabels === true,
+      });
+      return this.success(res, data, 'Saved');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async claimShelfLabelJobs(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const data = await require('../services/shelf-label-station').claimJobs({
+        branchId: this.model?.branchId,
+        stationId: req.body?.stationId || req.user?.username || 'label-station',
+        limit: req.body?.limit,
+      });
+      return this.success(res, data, 'success');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async finishShelfLabelJob(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const data = await require('../services/shelf-label-station').finishJob({
+        branchId: this.model?.branchId,
+        jobId: req.body?.id || req.body?.jobId,
+        ok: req.body?.ok !== false,
+        error: req.body?.error || '',
+      });
+      return this.success(res, data, 'success');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async recentShelfLabelJobs(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const data = await require('../services/shelf-label-station').recentJobs({
+        branchId: this.model?.branchId,
+        limit: req.query?.limit,
+      });
+      return this.success(res, data, 'success');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async reprintShelfLabelJob(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const db = await require('../models/base.model').getDb();
+      const data = await require('../services/shelf-label-station').reprintJob({
+        db,
+        branchId: this.model?.branchId,
+        jobId: req.params?.id || req.body?.id,
+        actor: String(req.user?.username || req.user?.name || req.user?._id || ''),
+      });
+      return this.success(res, data, 'Queued');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
+    }
+  }
+
+  async dismissShelfLabelJob(req, res) {
+    try {
+      if (!this.checkPermission('item', 'read', req.user)) {
+        return this.error(res, ERROR_MESSAGES.UNAUTHORIZED, 403);
+      }
+      await this.ensureContext(req);
+      const data = await require('../services/shelf-label-station').dismissJob({
+        branchId: this.model?.branchId,
+        jobId: req.params?.id || req.body?.id,
+      });
+      return this.success(res, data, 'Dismissed');
+    } catch (error) {
+      return this.error(res, error.message || ERROR_MESSAGES.SOMETHING_WENT_WRONG, error.status || 500);
     }
   }
 }

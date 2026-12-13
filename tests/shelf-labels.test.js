@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const labels = require('../frontend/static/script/js/core/shelf-labels');
+const station = require('../frontend/static/script/js/core/label-station');
 const { quote } = require('../api/src/services/shelf-label-pricing');
 const base = { paper: 'a4', width: 63, height: 33, margin: 5, gap: 2, start: 1 };
 
@@ -49,4 +50,47 @@ test('preview and print sheet CSS retains physical size and styling without extr
     assert.match(css, /grid-template-columns:repeat\(3,63mm\)/);
     assert.match(css, /font-family:Arial;font-size:10px;text-align:right/);
     assert.match(css, /\.sl-sheet:last-child\{break-after:auto\}/);
+});
+test('normalizeLayout restores saved thermal format and falls back cleanly to 72x33 roll', () => {
+    const def = labels.normalizeLayout(null, { branchName: 'Main', currencySign: '$' });
+    assert.equal(def.paper, 'roll');
+    assert.equal(def.width, 72);
+    assert.equal(def.height, 33);
+    assert.equal(def.shop, 'Main');
+    assert.equal(def.currency, '$');
+
+    const saved = {
+        paper: 'roll', width: 50, height: 30, codeKind: 'qr', qrSize: 15, shop: false,
+        printMethod: 'thermal', cutMode: 'batch', address: 'Av. Central 10',
+        design: { font: 'Arial', fontSize: 11, nameSize: 18, priceSize: 30, align: 'left', ink: '#111111', background: '#ffffff', format: 'EAN13', barWidth: 1.5, barHeight: 28, barMargin: 2, textMargin: 3, top: 1, bottom: 1, left: 2, right: 2, fontOptions: 'bold' }
+    };
+    const norm = labels.normalizeLayout(saved, { branchName: 'Main', currencySign: '€' });
+    assert.equal(norm.width, 50);
+    assert.equal(norm.height, 30);
+    assert.equal(norm.codeKind, 'qr');
+    assert.equal(norm.qrSize, 15);
+    assert.equal(norm.shop, '');
+    assert.equal(norm.address, 'Av. Central 10');
+    assert.equal(norm.printMethod, 'thermal');
+    assert.equal(norm.cutMode, 'batch');
+    assert.equal(norm.nameSize, 18);
+    assert.equal(norm.currency, '€');
+});
+test('label station picks the newest saved layout and sanitizes job entries', () => {
+    const older = { paper: 'roll', width: 72, updatedAt: 1000 };
+    const newer = { paper: 'roll', width: 48, updatedAt: 2000 };
+    assert.equal(station.pickSavedLayout(newer, older).width, 48);
+    assert.equal(station.pickSavedLayout(older, newer).width, 48);
+    assert.equal(station.pickSavedLayout(null, older).width, 72);
+    assert.equal(station.pickSavedLayout(newer, null).width, 48);
+
+    const entries = station.normalizeJobEntries([
+        { item: { _id: '1', name: 'A' }, copies: 3.4 },
+        { item: { _id: '2', name: 'B' }, copies: 0 },
+        { item: { _id: '3', name: 'C' }, copies: 1200 },
+    ]);
+    assert.deepEqual(entries, [
+        { item: { _id: '1', name: 'A' }, copies: 3 },
+        { item: { _id: '3', name: 'C' }, copies: 999 },
+    ]);
 });

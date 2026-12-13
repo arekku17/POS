@@ -401,6 +401,25 @@ router.delete('/', bindController(itemsController.delete));
 // Legacy bulk delete endpoint used by frontend: DELETE /items/delete
 router.delete('/delete', bindController(itemsController.delete));
 
+// Thermal / shelf label station config & print queue (declared before /:id)
+router.get('/shelfLabelConfig', bindController(itemsController.shelfLabelConfig));
+router.put('/shelfLabelLayout', bindController(itemsController.saveShelfLabelLayout));
+router.post('/shelfLabelLayout', bindController(itemsController.saveShelfLabelLayout));
+router.post('/shelfLabelPolicy', bindController(itemsController.saveShelfLabelPolicy));
+router.post('/shelfLabelJobs/claim', bindController(itemsController.claimShelfLabelJobs));
+router.post('/shelfLabelJobs/finish', bindController(itemsController.finishShelfLabelJob));
+router.get('/shelfLabelJobs/recent', bindController(itemsController.recentShelfLabelJobs));
+router.post(
+  '/shelfLabelJobs/:id/reprint',
+  ensureValidItemIdParam,
+  bindController(itemsController.reprintShelfLabelJob)
+);
+router.post(
+  '/shelfLabelJobs/:id/dismiss',
+  ensureValidItemIdParam,
+  bindController(itemsController.dismissShelfLabelJob)
+);
+
 // Legacy edit endpoint: GET /items/getItemDetails?id={id}
 router.get('/getItemDetails', bindController(itemsController.getItemDetails));
 

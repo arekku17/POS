@@ -406,6 +406,15 @@
             "static/style/scss/style.scss"
         ]
     },
+    "label-station": {
+        "js": [
+            "static/script/js/JsBarcode.all.min.js",
+            "static/script/js/vendor/label-qr.js",
+            "static/script/js/core/shelf-labels.js",
+            "static/script/js/core/label-station.js"
+        ],
+        "css": []
+    },
     "lazy_reports": [
         "static/script/js/modules/js/report_customers.js",
         "static/script/js/modules/js/report_dailysales.js",

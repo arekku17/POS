@@ -124,6 +124,18 @@ async function queuePrintJob(job = {}, { Model } = {}) {
      * for instead of on somebody's next tick.
      */
     announceJob(job.branchId);
+    if (job.dbName) {
+      try {
+        require('../realtime/event-bus').publish(job.dbName, {
+          type: 'print',
+          kind: record.kind,
+          branchId: String(job.branchId),
+          at: new Date().toISOString(),
+        });
+      } catch (_) {
+        /* realtime is an optimisation, never a queue failure */
+      }
+    }
 
     return { status: true, message: 'Queued', data: { id: String(doc._id) } };
   } catch (error) {

@@ -72,6 +72,19 @@
       },
     },
     {
+      /* Thermal label receiver station (label-station.html) prints shelf labels
+         signaled from stock.html using the saved thermal label layout. */
+      name: 'Thermal label station',
+      nameKey: 'lang_label_station_open',
+      keywords: 'label labels thermal printer barcode qr stock.html station etiquetas termicas impresora estacion',
+      visible: function () {
+        return aclCan('item', 'read');
+      },
+      run: function () {
+        window.open('label-station.html', '_blank', 'noopener');
+      },
+    },
+    {
       /* The phone order-taking page (order-taker.html) lives outside the
          dashboard router: build a cart on a phone and park it for the till. */
       name: 'Take orders on phone',

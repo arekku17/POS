@@ -208,6 +208,11 @@ h2{font-size:20px;margin:4px 0 16px}
         <p class="note" data-w="variantNote">Cada variante se guarda como un producto con su propio código de barras.</p>
         <div id="v-rows"></div>
       </div>
+      <label class="check"><input id="p-print-labels" type="checkbox"><span data-w="printLabels">Enviar etiquetas a impresora térmica</span></label>
+      <div id="p-labels-opts" class="card" style="margin-bottom:14px" hidden>
+        <div class="field" style="margin-bottom:6px"><label for="p-labels-mult" data-w="labelsPerUnit">Etiquetas por unidad de stock</label><input id="p-labels-mult" type="number" inputmode="numeric" min="1" max="20" value="1"></div>
+        <p class="note" id="p-labels-hint"></p>
+      </div>
       <button class="btn" id="p-save" type="submit" data-w="save">Guardar producto</button>
     </form>
   </section>
@@ -258,7 +263,12 @@ h2{font-size:20px;margin:4px 0 16px}
       newValuesPh: 'Ej. XL, XXL (separa con comas)', newValuesNote: 'Copian categoría, impuesto, unidad, foto y control de stock de las variantes que ya tiene. Su código de barras se genera solo.',
       priceEach: 'Precio', stockEach: 'Stock inicial de cada una', needValue: 'Escribe al menos un valor nuevo.', variantsAdded: 'Se agregaron {n} variantes a {name}',
       photo: 'Foto', gallery: 'Elegir de galería', camera: 'Tomar foto', removePhoto: 'Quitar foto',
-      photoSaved: 'Foto guardada: {name}', photoBad: 'No se pudo leer la foto. Prueba con otra.', photoSaving: 'Guardando foto…'
+      photoSaved: 'Foto guardada: {name}', photoBad: 'No se pudo leer la foto. Prueba con otra.', photoSaving: 'Guardando foto…',
+      printLabels: 'Enviar etiquetas a impresora térmica', labelsPerUnit: 'Etiquetas por unidad de stock',
+      labelsPreview: 'Se enviarán {n} etiqueta(s) a la estación de impresión.',
+      labelsZeroHint: 'Con stock inicial 0 no se enviarán etiquetas.',
+      labelsUntrackedHint: 'Sin control de stock: se enviarán {n} etiqueta(s).',
+      labelsQueued: ' · {n} etiqueta(s) enviadas'
     },
     en: {
       title: 'Stock', panel: 'Dashboard', loginNeeded: 'Sign in to use stock.', login: 'Sign in',
@@ -287,7 +297,12 @@ h2{font-size:20px;margin:4px 0 16px}
       newValuesPh: 'E.g. XL, XXL (comma separated)', newValuesNote: 'They copy category, tax, unit, photo and stock tracking from the existing variants. Their barcode is generated automatically.',
       priceEach: 'Price', stockEach: 'Opening stock for each', needValue: 'Enter at least one new value.', variantsAdded: 'Added {n} variants to {name}',
       photo: 'Photo', gallery: 'Choose from gallery', camera: 'Take photo', removePhoto: 'Remove photo',
-      photoSaved: 'Photo saved: {name}', photoBad: 'Could not read the photo. Try another one.', photoSaving: 'Saving photo…'
+      photoSaved: 'Photo saved: {name}', photoBad: 'Could not read the photo. Try another one.', photoSaving: 'Saving photo…',
+      printLabels: 'Send labels to thermal printer', labelsPerUnit: 'Labels per stock unit',
+      labelsPreview: '{n} label(s) will be sent to the print station.',
+      labelsZeroHint: 'With 0 opening stock, no labels will be sent.',
+      labelsUntrackedHint: 'Untracked stock: {n} label(s) will be sent.',
+      labelsQueued: ' · {n} label(s) sent'
     }
   };
   var saved = (localStorage.getItem('language_code') || '').toLowerCase();
@@ -463,7 +478,7 @@ h2{font-size:20px;margin:4px 0 16px}
   });
 
   /* ------------------------------------------------------------- list --- */
-  var query = '', next = null, seq = 0;
+  var query = '', next = null, seq = 0, catalogAutoPrint = false;
   function search(q, append) {
     query = q;
     var mine = ++seq;
@@ -473,6 +488,7 @@ h2{font-size:20px;margin:4px 0 16px}
     if (!append) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'spinner')); $('more').hidden = true; }
     return api('inventory/catalogue?' + params).then(function (r) {
       if (mine !== seq) return r;
+      if (r && typeof r.autoPrintLabels === 'boolean') catalogAutoPrint = r.autoPrintLabels;
       render(r.rows || [], append);
       next = r.next;
       $('more').hidden = !next;
@@ -575,6 +591,16 @@ h2{font-size:20px;margin:4px 0 16px}
     field(t('priceEach'), price);
     var qty = el('input'); qty.inputMode = weighed ? 'decimal' : 'numeric'; qty.placeholder = '0';
     if (item.tracked) field(t('stockEach'), qty);
+    var printWrap = el('label', 'check');
+    var printChk = el('input'); printChk.type = 'checkbox';
+    printChk.checked = options ? !!options.autoPrintLabels : catalogAutoPrint;
+    printWrap.appendChild(printChk);
+    printWrap.appendChild(el('span', null, t('printLabels')));
+    sheet.appendChild(printWrap);
+    var multInput = el('input'); multInput.type = 'number'; multInput.inputMode = 'numeric'; multInput.min = '1'; multInput.max = '20'; multInput.value = '1';
+    var multField = field(t('labelsPerUnit'), multInput);
+    multField.parentNode.hidden = !printChk.checked;
+    printChk.addEventListener('change', function () { multField.parentNode.hidden = !printChk.checked; });
     sheet.appendChild(el('p', 'note', t('newValuesNote')));
     var save = el('button', 'btn', t('addVariant')); save.type = 'button';
     sheet.appendChild(save);
@@ -593,15 +619,20 @@ h2{font-size:20px;margin:4px 0 16px}
       if (!isFinite(p)) { toast(t('needPrice'), 'bad'); price.focus(); return; }
       var q = item.tracked && qty.value.trim() ? num(qty.value) : 0;
       if (!isFinite(q) || (!weighed && q % 1)) { toast(isFinite(q) ? t('wholeQty') : t('badQty'), 'bad'); qty.focus(); return; }
+      var mult = Math.max(1, Math.min(20, Math.round(Number(multInput.value) || 1)));
       save.disabled = true;
       api('/items/family/variants', {
+        source: 'stock',
+        print_labels: printChk.checked,
+        labels_per_unit: mult,
         group_id: item.familyId,
         items: names.map(function (v) {
           return { name: parent + ' / ' + v, variant_value: v, selling_price: p, available_quantity: q };
         })
-      }).then(function () {
+      }).then(function (r) {
         close();
-        toast(t('variantsAdded', { n: names.length, name: parent }), 'ok');
+        var lbl = r && r.data && r.data.labelPrintJob && r.data.labelPrintJob.queued ? t('labelsQueued', { n: r.data.labelPrintJob.totalLabels }) : '';
+        toast(t('variantsAdded', { n: names.length, name: parent }) + lbl, 'ok');
         search(query);
       }).catch(function (e) {
         save.disabled = false;
@@ -799,7 +830,37 @@ h2{font-size:20px;margin:4px 0 16px}
   $('p-scan').addEventListener('click', function () { scan(function (code) { $('p-barcode').value = code; }); });
 
   /* ------------------------------------------------------- new product --- */
-  var options = null, savedLists = [];
+  var options = null, savedLists = [], printLabelsTouched = false;
+  function labelMultiplier() {
+    var v = Math.round(Number($('p-labels-mult').value) || 1);
+    return Math.max(1, Math.min(20, v));
+  }
+  function updateLabelsHint() {
+    var on = $('p-print-labels').checked;
+    $('p-labels-opts').hidden = !on;
+    if (!on) return;
+    var mult = labelMultiplier();
+    var tracked = $('p-tracked').checked;
+    var family = $('p-has-variants').checked;
+    if (!tracked) {
+      $('p-labels-hint').textContent = t('labelsUntrackedHint', { n: family ? values.filter(function (v) { return v.on; }).length * mult : mult });
+      return;
+    }
+    var total = 0;
+    if (family) {
+      values.filter(function (v) { return v.on; }).forEach(function (v) {
+        var q = v.qty.trim() ? num(v.qty) : 0;
+        if (isFinite(q) && q > 0) total += Math.max(1, Math.round(q * mult));
+      });
+    } else {
+      var o = $('p-opening').value.trim() ? num($('p-opening').value) : 0;
+      if (isFinite(o) && o > 0) total = Math.max(1, Math.round(o * mult));
+    }
+    $('p-labels-hint').textContent = total > 0 ? t('labelsPreview', { n: total }) : t('labelsZeroHint');
+  }
+  $('p-print-labels').addEventListener('change', function () { printLabelsTouched = true; updateLabelsHint(); });
+  $('p-labels-mult').addEventListener('input', updateLabelsHint);
+  $('p-opening').addEventListener('input', updateLabelsHint);
   function fill(select, rows, emptyLabel, pick) {
     select.innerHTML = '';
     if (emptyLabel) { var o = el('option', null, emptyLabel); o.value = ''; select.appendChild(o); }
@@ -816,7 +877,9 @@ h2{font-size:20px;margin:4px 0 16px}
       fill($('p-unit'), units.map(function (u) { return { value: u, label: u }; }));
       fill($('p-tax'), r.taxes.map(function (x) { return { value: x.id, label: x.name + ' (' + x.rate + '%)' }; }), t('noTax'));
       $('p-tracked').checked = r.trackStock !== false;
+      if (!printLabelsTouched) $('p-print-labels').checked = !!r.autoPrintLabels;
       syncTracked();
+      updateLabelsHint();
       return api('/variants/getVariantsAjaxList?query=').catch(function () { return {}; });
     }).then(function (v) {
       savedLists = (v && (v.suggestions || (v.data && v.data.suggestions))) || [];
@@ -882,12 +945,13 @@ h2{font-size:20px;margin:4px 0 16px}
         input.inputMode = 'decimal';
         input.placeholder = f[2];
         input.value = v[f[0]];
-        input.addEventListener('input', function () { v[f[0]] = input.value; });
+        input.addEventListener('input', function () { v[f[0]] = input.value; updateLabelsHint(); });
         field.appendChild(lab); field.appendChild(input); grid.appendChild(field);
       });
       row.appendChild(grid);
       box.appendChild(row);
     });
+    updateLabelsHint();
   }
   $('v-list').addEventListener('change', function () {
     var list = savedLists.find(function (l) { return String(l.id) === this.value; }, this);
@@ -939,21 +1003,35 @@ h2{font-size:20px;margin:4px 0 16px}
       items.forEach(function (it) { it.cover_image = up.name; it.image = [{ name: up.name, size: up.size, cover: 'yes' }]; });
     });
     return upload.then(function () {
-      return api('/items/createFamily', { variant_axis: axis, variant_parent_name: name, items: items });
-    }).then(function () {
-      toast(t('familyCreated', { n: items.length, name: name }), 'ok');
+      return api('/items/createFamily', {
+        source: 'stock',
+        print_labels: $('p-print-labels').checked,
+        labels_per_unit: labelMultiplier(),
+        variant_axis: axis,
+        variant_parent_name: name,
+        items: items
+      });
+    }).then(function (r) {
+      var lbl = r && r.data && r.data.labelPrintJob && r.data.labelPrintJob.queued ? t('labelsQueued', { n: r.data.labelPrintJob.totalLabels }) : '';
+      toast(t('familyCreated', { n: items.length, name: name }) + lbl, 'ok');
       return name;
     });
   }
-  $('p-tracked').addEventListener('change', syncTracked);
+  $('p-tracked').addEventListener('change', function () { syncTracked(); updateLabelsHint(); });
   function resetForm() {
     $('new-form').reset();
     newPhoto = '';
     newPicker.set('');
     values = [];
+    printLabelsTouched = false;
+    $('p-labels-mult').value = '1';
     renderChips();
-    if (options) $('p-tracked').checked = options.trackStock !== false;
+    if (options) {
+      $('p-tracked').checked = options.trackStock !== false;
+      $('p-print-labels').checked = !!options.autoPrintLabels;
+    }
     syncTracked();
+    updateLabelsHint();
   }
   function startNew(barcode, name) {
     resetForm();
@@ -1001,6 +1079,8 @@ h2{font-size:20px;margin:4px 0 16px}
       return api('products', {
         id: requestId(),
         scope: scope,
+        printLabels: $('p-print-labels').checked,
+        labelsPerUnit: labelMultiplier(),
         product: {
           name: name,
           barcode: $('p-barcode').value.trim(),
@@ -1021,7 +1101,8 @@ h2{font-size:20px;margin:4px 0 16px}
     }).then(function (r) {
       btn.disabled = false;
       if (!r) return;
-      toast(t('created', { name: name }) + (r.item.barcode ? ' · ' + r.item.barcode : ''), 'ok');
+      var lbl = r.labelPrintJob && r.labelPrintJob.queued ? t('labelsQueued', { n: r.labelPrintJob.totalLabels }) : '';
+      toast(t('created', { name: name }) + (r.item.barcode ? ' · ' + r.item.barcode : '') + lbl, 'ok');
       resetForm();
       show('stock');
       $('q').value = r.item.barcode || r.item.name;

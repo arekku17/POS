@@ -124,6 +124,7 @@ async function catalogue(req) {
     branchId: String(c.branchId),
     staffId: String(c.userId),
     permissions: permissions(req, c),
+    autoPrintLabels: c.branch.inventory_policy?.autoPrintLabels === true,
     asOf: new Date().toISOString(),
     rows:
       kind === 'items'
@@ -583,8 +584,13 @@ async function policy(req) {
     if (!canManage) mobile.fail('An administrator must change inventory policy.', 403);
     const actions = req.body?.approvalActions;
     const enabled = req.body?.enabled ?? inventoryEnabled(c.branch);
+    const autoPrintLabels =
+      req.body?.autoPrintLabels !== undefined
+        ? req.body.autoPrintLabels
+        : c.branch.inventory_policy?.autoPrintLabels === true;
     if (
       typeof enabled !== 'boolean' ||
+      typeof autoPrintLabels !== 'boolean' ||
       !Array.isArray(actions) ||
       actions.length > modes.length ||
       actions.some((v) => !modes.includes(v))
@@ -595,16 +601,18 @@ async function policy(req) {
       {
         $set: {
           'inventory_policy.enabled': enabled,
+          'inventory_policy.autoPrintLabels': autoPrintLabels,
           'inventory_policy.approvalActions': [...new Set(actions)],
           updated_date: new Date(),
         },
       }
     );
-    c.branch.inventory_policy = { enabled, approvalActions: actions };
+    c.branch.inventory_policy = { enabled, autoPrintLabels, approvalActions: actions };
   }
   return {
     canManage,
     enabled: inventoryEnabled(c.branch),
+    autoPrintLabels: c.branch.inventory_policy?.autoPrintLabels === true,
     approvalActions: permissions(req, c).approvalActions,
   };
 }

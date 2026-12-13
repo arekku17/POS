@@ -50,11 +50,10 @@ const printJobSchema = new mongoose.Schema(
       default: null,
     },
 
-    /* 'bill' today. The kitchen ticket is the obvious second, and the reason
-       this says `kind` rather than being called a bill queue. */
+    /* 'bill' today. The kitchen ticket, reports, and shelf labels share the queue. */
     kind: {
       type: String,
-      enum: ['bill', 'kot', 'report'],
+      enum: ['bill', 'kot', 'report', 'shelf_label'],
       default: 'bill',
       required: true,
     },
