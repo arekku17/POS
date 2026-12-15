@@ -7975,7 +7975,7 @@ PosnicPro.sales.itemsMenu = {
                 PosnicPro.sales.itemsMenu.variantPop.close();
                 $('#item-lists').remove();
                 $('#sales_new_productList').append(' <div class="col-md-12" id="item-lists">');
-                if (categoryId) $('<button type="button" class="btn btn-outline-primary mb-3"><lang class="lang_categories">Categories</lang></button>').appendTo('#item-lists').on('click', PosnicPro.sales.categoryMenu.listCategories);
+                PosnicPro.sales.categoryTabs.render($('#item-lists'), categoryId);
                 var currency = PosnicPro.local.get('currencySign');
                 /*
                  * Variant families (V1): members of a family collapse into
@@ -8729,6 +8729,57 @@ PosnicPro.sales.itemsMenu = {
     }
 };
 /******** END SALES PRODUCT MENU ********/
+
+/*
+ * Category tabs above the item grid (owner ask): "All" plus every category
+ * that has items to sell, in one row that scrolls sideways. A tab reloads the
+ * grid with that category; the list is fetched once per screen and kept.
+ */
+PosnicPro.sales.categoryTabs = {
+    _cats: null,
+    _loading: null,
+    load: function () {
+        var tabs = PosnicPro.sales.categoryTabs;
+        if (tabs._cats) return $.Deferred().resolve(tabs._cats).promise();
+        if (tabs._loading) return tabs._loading;
+        var done = $.Deferred();
+        tabs._loading = done.promise();
+        PosnicPro.get('categories/getCategoriesWithValidItems', function (response) {
+            tabs._loading = null;
+            if (response && response.type === 'success' && Array.isArray(response.data)) {
+                tabs._cats = response.data.filter(function (c) { return c && c.id; });
+                done.resolve(tabs._cats);
+            } else {
+                done.reject();
+            }
+        }, 'json');
+        return tabs._loading;
+    },
+    render: function (container, categoryId) {
+        var active = String(categoryId || '');
+        var bar = $('<div class="sale-cat-tabs" role="toolbar" aria-label="Categories"></div>').prependTo(container);
+        PosnicPro.sales.categoryTabs.load().done(function (cats) {
+            if (!bar.closest('body').length) return;
+            if (!cats.length) { bar.remove(); return; }
+            var all = [{ id: '', category_name: PosnicPro.i18n.t('lang_all', 'All') }].concat(cats);
+            all.forEach(function (c) {
+                var id = String(c.id);
+                $('<button type="button" class="sale-cat-tab"></button>')
+                    .text(c.category_name || c.name || '')
+                    .attr('aria-pressed', String(id === active))
+                    .appendTo(bar)
+                    .on('click', function () {
+                        if (id === active) return;
+                        bar.find('.sale-cat-tab').attr('aria-pressed', 'false');
+                        $(this).attr('aria-pressed', 'true');
+                        PosnicPro.sales.itemsMenu.onlineProductList(id, 0);
+                    });
+            });
+            var on = bar.find('[aria-pressed=true]')[0];
+            if (on && on.scrollIntoView && active) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+        }).fail(function () { bar.remove(); });
+    }
+};
 
 /******** START SALES CATEGORY MENU vs CATEGORY'S ITEMS SUB MENU ********/
 PosnicPro.sales.categoryMenu = {

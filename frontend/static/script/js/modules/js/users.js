@@ -1134,7 +1134,7 @@ PosnicPro.users = {
     afterLoginUrl: function () {
         var next = '';
         try { next = new URLSearchParams(window.location.search).get('next') || ''; } catch (e) { /* old browser */ }
-        return ['order-taker.html', 'stock.html', 'label-station.html'].indexOf(next) !== -1 ? next : 'dashboard.html#/dashboard';
+        return ['order-taker.html', 'stock.html', 'label-station.html'].indexOf(next) !== -1 ? next : 'dashboard.html#/sales/new';
     },
 
     selectedRegisterActiveBranchUser: function (id) {

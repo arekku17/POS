@@ -3766,6 +3766,34 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
  * including at both ends, and it reflows on any screen without a media
  * query per breakpoint.
  */
+/* Category tabs above the item grid: one row that scrolls sideways. */
+#sales_new .sale-cat-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    scrollbar-width: thin;
+}
+#sales_new .sale-cat-tabs:empty { display: none; }
+#sales_new .sale-cat-tab {
+    flex: none;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid #d0d7de;
+    border-radius: 999px;
+    background: #fff;
+    color: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#sales_new .sale-cat-tab:hover { border-color: var(--theme-primary-color, #506fe4); }
+#sales_new .sale-cat-tab[aria-pressed="true"] {
+    background: var(--theme-primary-color, #506fe4);
+    border-color: var(--theme-primary-color, #506fe4);
+    color: #fff;
+    font-weight: 600;
+}
 /* the canvas the white cards sit on - without it they have no edges */
 #sales_new .sale-tile-grid { background: #f6f8fa; border-radius: 8px; }
 #sales_new .sale-tile-grid {
@@ -4770,6 +4798,16 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
     background: var(--theme-card-bg);
 }
 [data-theme] #sales_new .wsk-cp:hover .description-prod { border-bottom-color: var(--theme-primary-color); }
+[data-theme] #sales_new .sale-cat-tab {
+    background: var(--theme-card-bg);
+    border-color: var(--theme-border-color);
+    color: var(--theme-text-primary);
+}
+[data-theme] #sales_new .sale-cat-tab[aria-pressed="true"] {
+    background: var(--theme-primary-color);
+    border-color: var(--theme-primary-color);
+    color: var(--theme-btn-primary-text, #fff);
+}
 [data-theme] #sales_new .wsk-cp:hover .description-prod p { color: var(--theme-primary-color); }
 
 /*

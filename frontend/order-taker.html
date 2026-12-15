@@ -29,14 +29,19 @@ header{position:sticky;top:0;z-index:5;background:var(--topbar);color:var(--text
 header h1{font-size:19px;margin:0;flex:1}
 header a{color:var(--primary);font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
 main{padding:16px 16px calc(150px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
-.search{display:flex;gap:8px;position:sticky;top:64px;z-index:4;background:var(--bg);padding:4px 0 12px}
+.search{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:64px;z-index:4;background:var(--bg);padding:4px 0 12px}
 .search input{width:100%;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 48px 0 16px;background:var(--card);font-size:17px}
-.search-box{position:relative;flex:1;min-width:0}
+.search-box{position:relative;flex:1 1 60%;min-width:0}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .clear-btn{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--muted,#8a8f98);display:grid;place-items:center;cursor:pointer;padding:0}
 .clear-btn span{width:22px;height:22px;border-radius:50%;background:currentColor;display:grid;place-items:center}
 .clear-btn svg{width:12px;height:12px;stroke:#fff}
 .search input:placeholder-shown + .clear-btn{display:none}
+/* Category tabs under the search box: one row that scrolls sideways. */
+.cats{flex:0 0 calc(100% + 32px);display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:2px -16px 0;padding:2px 16px}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;height:38px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);font-size:15px;font-weight:500;white-space:nowrap;cursor:pointer}
+.cats button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:600}
 .icon-btn{width:52px;height:52px;flex:none;border:0;border-radius:14px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;cursor:pointer}
 .icon-btn svg{width:26px;height:26px}
 .list{display:flex;flex-direction:column;gap:10px}
@@ -184,6 +189,7 @@ h2{font-size:20px;margin:4px 0 16px}
       <button class="icon-btn scan-only" id="scan-btn" type="button" aria-label="Escanear" data-wa="scan">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
       </button>
+      <div id="cats" class="cats" role="toolbar" hidden></div>
     </div>
     <div id="list" class="list"></div>
     <button id="more" class="btn secondary more" type="button" hidden data-w="more">Ver más</button>
@@ -259,7 +265,8 @@ h2{font-size:20px;margin:4px 0 16px}
       confirmClear: '¿Vaciar el pedido?', clearSub: 'Se quitarán todos los productos del pedido.', clearYes: 'Vaciar', noWaiting: 'No hay pedidos en espera.', waited: 'hace {n} min', justNow: 'ahora',
       waitedH: 'hace {n} h', noCamera: 'No se pudo abrir la cámara.', scanHelp: 'Apunta al código de barras o QR', close: 'Cerrar',
       network: 'Sin conexión con el servidor.', noPermission: 'Tu usuario no tiene permiso para registrar ventas.',
-      notFound: 'No hay ningún producto con el código {code}.', byPhone: 'Tomado en celular'
+      notFound: 'No hay ningún producto con el código {code}.', byPhone: 'Tomado en celular',
+      allCats: 'Todos', noInCat: 'No hay productos en esta categoría.'
     },
     en: {
       title: 'Take order', loginNeeded: 'Sign in to take orders.', login: 'Sign in',
@@ -278,7 +285,8 @@ h2{font-size:20px;margin:4px 0 16px}
       confirmClear: 'Clear the order?', clearSub: 'Every product will be removed from the order.', clearYes: 'Clear', noWaiting: 'Nothing is waiting.', waited: '{n} min ago', justNow: 'just now',
       waitedH: '{n} h ago', noCamera: 'Could not open the camera.', scanHelp: 'Point at the barcode or QR code', close: 'Close',
       network: 'Cannot reach the server.', noPermission: 'Your user cannot record sales.',
-      notFound: 'No product has the code {code}.', byPhone: 'Taken on phone'
+      notFound: 'No product has the code {code}.', byPhone: 'Taken on phone',
+      allCats: 'All', noInCat: 'No products in this category.'
     }
   };
   var saved = (localStorage.getItem('language_code') || '').toLowerCase();
@@ -407,14 +415,15 @@ h2{font-size:20px;margin:4px 0 16px}
   $('cartbar-btn').addEventListener('click', function () { show('cart'); });
 
   /* ---------------------------------------------------------- products --- */
-  var query = '', limit = 10, seq = 0;
+  var query = '', limit = 10, seq = 0, category = '';
   function search(q, more) {
     query = q;
     limit = more ? limit + 10 : 10;
     var mine = ++seq;
     if (!more) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'spinner')); $('more').hidden = true; }
     // one row per product: the sizes of a family count once
-    var params = 'query=' + encodeURIComponent(q) + '&limit=' + limit + '&groupFamilies=1';
+    var params = 'query=' + encodeURIComponent(q) + '&limit=' + limit + '&groupFamilies=1' +
+      (category ? '&categoryId=' + encodeURIComponent(category) : '');
     return api('items/getOnlineItemsAjaxList?' + params).then(function (r) {
       var rows = (r && r.suggestions) || [];
       if (mine === seq) {
@@ -427,9 +436,39 @@ h2{font-size:20px;margin:4px 0 16px}
     }).catch(function (e) {
       if (mine !== seq || e.status === 401) return [];
       $('list').innerHTML = '';
-      $('list').appendChild(el('div', 'empty', e.status === 404 ? (query ? t('noResults') : t('noItems')) : e.message));
+      $('list').appendChild(el('div', 'empty', e.status === 404 ? (query ? t('noResults') : (category ? t('noInCat') : t('noItems'))) : e.message));
       return [];
     });
+  }
+  /* Category tabs: "Todos" plus every category that has items to sell.
+     A tab narrows the list and any typed search; a scanned code still
+     finds its product in every category. */
+  function loadCategories() {
+    return api('categories/getCategoriesWithValidItems').then(function (r) {
+      var cats = (r && Array.isArray(r.data) ? r.data : []).filter(function (c) { return c && c.id; });
+      var bar = $('cats');
+      bar.innerHTML = '';
+      if (!cats.length) { bar.hidden = true; return; }
+      [{ id: '', category_name: t('allCats') }].concat(cats).forEach(function (c) {
+        var b = el('button', '', c.category_name || c.name || '');
+        b.type = 'button';
+        b.setAttribute('data-cat', String(c.id));
+        b.setAttribute('aria-pressed', String(String(c.id) === category));
+        b.addEventListener('click', function () { pickCategory(String(c.id)); });
+        bar.appendChild(b);
+      });
+      bar.hidden = false;
+    }).catch(function () { $('cats').hidden = true; });
+  }
+  function pickCategory(id) {
+    category = id;
+    document.querySelectorAll('#cats button').forEach(function (b) {
+      var on = b.getAttribute('data-cat') === id;
+      b.setAttribute('aria-pressed', String(on));
+      if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    });
+    clearTimeout(typing);
+    search($('q').value.trim());
   }
   function itemName(item) { return item.item_name || item.name || ''; }
   function tracked(item) { return item.track_inventory === true || item.track_inventory === 'true'; }
@@ -1113,6 +1152,7 @@ h2{font-size:20px;margin:4px 0 16px}
 
   /* -------------------------------------------------------------- boot --- */
   search('').then(function () { if ($('view-login').hidden) show('products'); });
+  loadCategories();
 })();
 </script>
 </body>

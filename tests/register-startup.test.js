@@ -138,7 +138,7 @@ test('login restores only a verified lock and offers selection for a stale one',
     screen.context.PosnicPro.users.createCookie = () => {};
     screen.context.PosnicPro.users.selectedRegisterActiveBranchUser('branch-1');
     screen.requests[0].callback({ type: 'success', data: openRegister(required) });
-    assert.equal(screen.context.window.location, required ? '' : 'dashboard.html#/dashboard');
+    assert.equal(screen.context.window.location, required ? '' : 'dashboard.html#/sales/new');
     assert.equal(screen.state.get('userRegisterStatus'), required ? 'Closed' : 'Open');
     assert.equal(screen.shown.some(([selector]) => selector === '#registerselect_form'), required);
   }

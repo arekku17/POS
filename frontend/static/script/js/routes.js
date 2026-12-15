@@ -22,7 +22,8 @@ function withModule(module, run) {
 }
 
 $(document).ready(function () {
-    var DEFAULT_HASH = 'dashboard';
+    // Opening the app lands on the till (owner ask), not the dashboard.
+    var DEFAULT_HASH = 'sales/new';
     var RECORD_ID = 1;
     crossroads.addRoute('{module}/new', function (module) {
         withModule(module, function () { PosnicPro[module].showAdd(); });

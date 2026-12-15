@@ -2551,7 +2551,7 @@ async function redirectToLogin() {
     }
 
     const targetUrl = hasSavedLogin
-      ? `${origin}/public/dashboard.html#/dashboard`
+      ? `${origin}/public/dashboard.html#/sales/new`
       : `${origin}/public/login.html`;
 
     await loadPageAndReveal(targetUrl);
