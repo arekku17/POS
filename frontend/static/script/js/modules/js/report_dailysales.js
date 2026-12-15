@@ -843,63 +843,104 @@ PosnicPro.quickreport = {
   },
 
   /*
-   * The dedicated day-close slip (owner: many shops have ONLY thermal
-   * printers). Desktop prints through the thermal rail; the web renders
-   * the same slip narrow and hands it to the browser's print dialog, so
-   * a driver-connected thermal printer works there too.
+   * Corte de caja: the day-close slip (owner: many shops have ONLY thermal
+   * printers). It is printed in Spanish, with one line per product sold and
+   * its price.
+   *
+   * Three rails, in this order:
+   *   - a Bluetooth printer paired from the header (web): the slip is drawn
+   *     and sent straight to it, like sale receipts;
+   *   - the desktop app: the thermal rail (Hardware Manager);
+   *   - otherwise the slip opens narrow in the browser's print dialog, so a
+   *     driver-connected thermal printer works too.
    */
   printDaySlip: function () {
     var report = PosnicPro.quickreport.lastReport;
     if (!report) { PosnicPro.alert('warning', PosnicPro.i18n.t('lang_run_the_report_first_then_print_the_slip', 'Run the report first, then print the slip.')); return false; }
+
+    var bt = PosnicPro.bluetoothPrinter;
+    if (bt && bt.isConnected()) {
+      var paper = bt.paper();
+      var html = PosnicPro.quickreport._slipHtml(PosnicPro.quickreport._slipDoc(report), paper === '80' ? 72 : 48);
+      bt.printHtml(html, paper).then(function () {
+        PosnicPro.alert('success', 'Corte de caja enviado a la impresora Bluetooth.');
+      }).catch(function (err) {
+        PosnicPro.alert('error', (err && err.message) || 'No se pudo imprimir el corte de caja.');
+      });
+      return false;
+    }
+
     var width = PosnicPro.resolvePaperWidth();
     if (window.electronAPI && window.electronAPI.printer && window.electronAPI.printer.printReport
         && width !== 'a4') {
       PosnicPro.quickreport._printSlipElectron(report, width);
       return false;
     }
-    var doc = PosnicPro.quickreport._slipDoc(report);
-    var esc = function (v) { return $('<i>').text(v == null ? '' : v).html(); };
-    var h = '<div class="slip">';
-    h += '<div class="c b big">' + esc(doc.shop) + '</div>';
-    h += '<div class="c b">' + esc(doc.title) + '</div><hr>';
-    doc.meta.forEach(function (m) { h += '<div class="r"><span>' + esc(m.label) + '</span><span>' + esc(m.value) + '</span></div>'; });
-    doc.sections.forEach(function (sec) {
-      h += '<hr>';
-      if (sec.name) { h += '<div class="b">' + esc(sec.name) + '</div>'; }
-      if (sec.type === 'pairs' || sec.type === 'blanks') {
-        (sec.rows || []).forEach(function (row) {
-          if (typeof row === 'string') { h += '<div class="r"><span>' + esc(row) + '</span><span class="fill"></span></div>'; }
-          else { h += '<div class="r"><span>' + esc(row.label) + '</span><span>' + esc(row.value) + '</span></div>'; }
-        });
-        if (sec.total) { h += '<div class="r b"><span>' + esc(sec.total.label) + '</span><span>' + esc(sec.total.value) + '</span></div>'; }
-      } else if (sec.type === 'total') {
-        h += '<div class="r b big"><span>' + esc(sec.label) + '</span><span>' + esc(sec.value) + '</span></div>';
-      } else if (sec.type === 'items') {
-        (sec.rows || []).forEach(function (row) {
-          h += '<div class="r"><span>' + esc(row.name) + ' x' + esc(row.qty) + '</span><span>' + esc(row.amount) + '</span></div>';
-        });
-      } else if (sec.type === 'note') {
-        h += '<div class="note">' + esc(sec.text) + '</div>';
-      }
-    });
-    h += '</div>';
+    var h = PosnicPro.quickreport._slipHtml(PosnicPro.quickreport._slipDoc(report), 72);
     var w = window.open('', '_blank');
     if (!w) { PosnicPro.alert('warning', PosnicPro.i18n.t('lang_allow_pop_ups_so_the_slip_can_print', 'Allow pop-ups so the slip can print.')); return false; }
-    w.document.write('<html><head><title>Day-Close Slip</title><style>'
-      + '@page{margin:4mm;}body{margin:0;font-family:Consolas,Menlo,monospace;font-size:12px;color:#000;background:#fff;}'
-      + '.slip{width:72mm;}.c{text-align:center;}.b{font-weight:700;}.big{font-size:15px;}'
-      + '.r{display:flex;justify-content:space-between;gap:6px;padding:1px 0;}'
-      + '.fill{flex:1;border-bottom:1px dotted #000;margin-left:6px;}'
-      + 'hr{border:none;border-top:1px dashed #000;margin:5px 0;}.note{margin-top:6px;font-size:10px;}'
+    w.document.write('<html><head><meta charset="utf-8"><title>Corte de caja</title><style>'
+      + '@page{margin:4mm;}body{margin:0;background:#fff;}'
       + '</style></head><body>' + h
       + '<script>setTimeout(function(){window.focus();window.print();},80);<' + '/script></body></html>');
     w.document.close();
     return false;
   },
 
-  /* The slip document, one builder for both print rails. */
+  /*
+   * The slip as HTML, one layout for the Bluetooth image and the browser
+   * print. Styles are inline: the Bluetooth path renders it in a bare frame
+   * without the page's stylesheets.
+   */
+  _slipHtml: function (doc, widthMm) {
+    var esc = function (v) { return $('<i>').text(v == null ? '' : v).html(); };
+    var row = 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:1px 0;';
+    var hr = '<div style="border-top:1px dashed #000;margin:5px 0;"></div>';
+    var right = 'text-align:right;white-space:nowrap;';
+    var h = '<article class="rd-document" style="width:' + widthMm + 'mm;box-sizing:border-box;padding:1mm 0;'
+      + 'font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.3;color:#000;background:#fff;">';
+    if (doc.shop) h += '<div style="text-align:center;font-weight:700;font-size:15px;">' + esc(doc.shop) + '</div>';
+    h += '<div style="text-align:center;font-weight:700;font-size:14px;">' + esc(doc.title) + '</div>' + hr;
+    doc.meta.forEach(function (m) {
+      if (m.value) h += '<div style="' + row + '"><span>' + esc(m.label) + '</span><span style="' + right + '">' + esc(m.value) + '</span></div>';
+    });
+    doc.sections.forEach(function (sec) {
+      if (sec.type === 'items' && !(sec.rows || []).length) return;
+      h += hr;
+      if (sec.name) h += '<div style="font-weight:700;margin-bottom:2px;">' + esc(sec.name) + '</div>';
+      if (sec.type === 'pairs' || sec.type === 'blanks') {
+        (sec.rows || []).forEach(function (r) {
+          if (typeof r === 'string') {
+            h += '<div style="' + row + 'padding:6px 0 1px;"><span>' + esc(r) + '</span><span style="flex:1;border-bottom:1px solid #000;margin-left:6px;"></span></div>';
+          } else {
+            h += '<div style="' + row + '"><span>' + esc(r.label) + '</span><span style="' + right + '">' + esc(r.value) + '</span></div>';
+          }
+        });
+        if (sec.total) h += '<div style="' + row + 'font-weight:700;border-top:1px solid #000;margin-top:2px;"><span>' + esc(sec.total.label) + '</span><span style="' + right + '">' + esc(sec.total.value) + '</span></div>';
+      } else if (sec.type === 'total') {
+        h += '<div style="' + row + 'font-weight:700;font-size:15px;"><span>' + esc(sec.label) + '</span><span style="' + right + '">' + esc(sec.value) + '</span></div>';
+      } else if (sec.type === 'items') {
+        (sec.rows || []).forEach(function (r) {
+          h += '<div style="' + row + 'padding:2px 0;"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">' + esc(r.name)
+            + '<br><span style="font-size:11px;">' + esc(r.qty) + ' x ' + esc(r.price) + '</span></span>'
+            + '<span style="' + right + 'font-weight:700;">' + esc(r.amount) + '</span></div>';
+        });
+      } else if (sec.type === 'note') {
+        h += '<div style="text-align:center;font-size:11px;">' + esc(sec.text) + '</div>';
+      }
+    });
+    h += '<div style="height:4mm;"></div></article>';
+    return h;
+  },
+
+  /* The slip document, one builder for every print rail. Always Spanish. */
   _slipDoc: function (report) {
-    var money = function (n) { return Number(n || 0).toFixed(2); };
+    var sign = PosnicPro.local.get('currencySign') || '$';
+    var money = function (n) { return sign + Number(n || 0).toFixed(2); };
+    var PAY = { cash: 'Efectivo', card: 'Tarjeta', cheque: 'Cheque', credit: 'Crédito', 'credit card': 'Tarjeta de crédito',
+      'debit card': 'Tarjeta de débito', transfer: 'Transferencia', 'bank transfer': 'Transferencia', wallet: 'Monedero', unknown: 'Otro' };
+    var payLabel = function (label) { return PAY[String(label || '').trim().toLowerCase()] || label; };
+    var qtyText = function (q) { return Number(q) % 1 === 0 ? String(Number(q)) : Number(q).toFixed(3).replace(/0+$/, ''); };
 
     // Cash is the figure the slip exists for, so it is named rather than left
     // for the reader to find among the other tenders.
@@ -908,58 +949,50 @@ PosnicPro.quickreport = {
       if (/^cash$/i.test(report.payments[i].label)) cash += report.payments[i].amount;
     }
 
-    var top = report.products.slice().sort(function (a, b) {
-      return b.total - a.total;
-    }).slice(0, 10);
+    // Every product sold, one line each, largest sale first, with its price.
+    // The price is what was charged per unit (line total / quantity), so the
+    // lines add up to the total on the slip.
+    var sold = report.products.filter(function (p) { return p && p.name && Number(p.qty); })
+      .sort(function (a, b) { return b.total - a.total; });
 
-    var doc = {
+    var period = report.period && !/^full day$/i.test(report.period) ? report.period : 'Día completo';
+
+    return {
       shop: report.branch.branch_name || '',
-      title: PosnicPro.i18n.t('lang_daily_sales', 'DAILY SALES'),
+      title: 'CORTE DE CAJA',
       meta: [
-        { label: PosnicPro.i18n.t('lang_from', 'From'), value: report.from },
-        { label: PosnicPro.i18n.t('lang_to_2', 'To'), value: report.to },
-        { label: PosnicPro.i18n.t('lang_sales_period', 'Sales period'), value: report.period || 'Full day' },
-        { label: PosnicPro.i18n.t('lang_printed_2', 'Printed'), value: new Date().toLocaleString('en-IN') },
-        { label: PosnicPro.i18n.t('lang_by', 'By'), value: PosnicPro.local.get('loginuser_name') || '' }
+        { label: 'Desde', value: report.from },
+        { label: 'Hasta', value: report.to },
+        { label: 'Periodo', value: period },
+        { label: 'Impreso', value: new Date().toLocaleString('es-MX') },
+        { label: 'Por', value: PosnicPro.local.get('loginuser_name') || '' }
       ],
       sections: [
-        { type: 'pairs', name: 'SALES', rows: [
-          { label: PosnicPro.i18n.t('lang_items_sold', 'Items sold'), value: String(report.qty) },
-          { label: PosnicPro.i18n.t('lang_subtotal', 'Subtotal'), value: money(report.subtotal) }
+        { type: 'items', name: 'PRODUCTOS VENDIDOS',
+          rows: sold.map(function (p) {
+            return { name: p.name, qty: qtyText(p.qty), price: money(p.total / Number(p.qty)), amount: money(p.total) };
+          }) },
+        { type: 'pairs', name: 'VENTAS', rows: [
+          { label: 'Artículos vendidos', value: qtyText(report.qty) },
+          { label: 'Subtotal', value: money(report.subtotal) }
         ] },
-        { type: 'total', label: PosnicPro.i18n.t('lang_total_sales_2', 'TOTAL SALES'), value: money(report.total) },
-        { type: 'pairs', name: 'PAYMENTS',
+        { type: 'total', label: 'TOTAL VENDIDO', value: money(report.total) },
+        { type: 'pairs', name: 'FORMAS DE PAGO',
           rows: report.payments.map(function (p) {
-            return { label: p.label, value: money(p.amount) };
+            return { label: payLabel(p.label), value: money(p.amount) };
           }),
-          total: { label: PosnicPro.i18n.t('lang_total_received', 'Total received'), value: money(report.tenderTotal) } },
+          total: { label: 'Total recibido', value: money(report.tenderTotal) } },
         /*
          * The cash figure sits at the head of the handover block, directly
-         * above the line the count goes on, because that is the comparison
-         * the person signing is making.
-         *
-         * The rest is left blank on purpose. The app cannot know what is
-         * physically in the drawer, and across a date range it cannot
-         * honestly work out what ought to be either - a range can span
-         * several register sessions, each with its own opening float.
-         * Printing a computed "expected" from incomplete information would be
-         * worse than printing a line to write on.
+         * above the line the count goes on. The rest is left blank on
+         * purpose: the app cannot know what is physically in the drawer.
          */
-        { type: 'pairs', name: 'CLOSING STOCK', rows: report.products.map(function (p) {
-          return { label: p.name, value: p.closingStock == null || p.closingStock === 'Unavailable' ? 'Unavailable' : Number(p.closingStock).toFixed(3) };
-        }) },
-        { type: 'blanks', name: 'HANDOVER', rows: [
-          { label: PosnicPro.i18n.t('lang_cash_sales', 'Cash sales'), value: money(cash) },
-          'Opening float', 'Cash counted', 'Difference', 'Handed to', 'Signature'
-        ] },
-        { type: 'items', name: 'TOP ITEMS BY VALUE',
-          rows: top.map(function (p) {
-            return { name: p.name, qty: String(p.qty), amount: money(p.total) };
-          }) },
-        { type: 'note', text: 'Full item detail is on the A4 copy and the emailed PDF.' }
+        { type: 'blanks', name: 'ENTREGA DE CAJA', rows: [
+          { label: 'Ventas en efectivo', value: money(cash) },
+          'Fondo inicial', 'Efectivo contado', 'Diferencia', 'Entregado a', 'Firma'
+        ] }
       ]
     };
-    return doc;
   },
 
   _printSlipElectron: function (report, width) {
