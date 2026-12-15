@@ -685,6 +685,12 @@ h2{font-size:20px;margin:4px 0 16px}
   $('q').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { clearTimeout(typing); byCode(this.value.trim()); this.blur(); }
   });
+  /* Tapping a box that still holds the last code selects it, so the next
+     scan or typed search replaces it instead of adding to it. */
+  $('q').addEventListener('focus', function () {
+    var box = this;
+    if (box.value) setTimeout(function () { try { box.select(); } catch (e) { /* ignore */ } }, 0);
+  });
   $('more').addEventListener('click', function () { search(query, true); });
   /* The X inside the search box empties it and shows the full list again. */
   $('q-clear').addEventListener('click', function () {
@@ -706,7 +712,7 @@ h2{font-size:20px;margin:4px 0 16px}
       if (mine !== seq) return;
       var rows = (r && r.suggestions) || [];
       if (rows.length === 1) {
-        selectScanned(rows[0]);
+        selectScanned(rows[0], code);
       } else if (rows.length > 1) {
         query = code;
         render(rows);
@@ -734,12 +740,19 @@ h2{font-size:20px;margin:4px 0 16px}
     var want = String(code || '').trim().toLowerCase();
     if (!want || document.querySelector('.sheet-bg')) return;
     var hits = (rows || []).filter(function (r) { return codesOf(r).indexOf(want) !== -1; });
-    if (hits.length === 1) selectScanned(hits[0]);
+    if (hits.length === 1) selectScanned(hits[0], code);
   }
-  function selectScanned(item) {
-    $('q').value = '';
-    lastTyped = '';
-    search('');
+  /* The scanned code stays in the search box and the list shows the product
+     it named, so the employee sees what was scanned after closing the sheet. */
+  function selectScanned(item, code) {
+    code = String(code == null ? '' : code).trim();
+    clearTimeout(typing);
+    ++seq;
+    $('q').value = code;
+    lastTyped = code;
+    query = code;
+    render([item]);
+    $('more').hidden = true;
     if (document.querySelector('.sheet-bg')) return;
     if (stockLimit(item) <= 0) { toast(t('noStockItem', { name: itemName(item) }), 'bad'); return; }
     openItem(item);
