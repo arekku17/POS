@@ -224,4 +224,44 @@ describe('variants from the import file', () => {
     const set = col.updateOne.mock.calls.map(([, u]) => u && u.$set).find(Boolean);
     expect(set).not.toHaveProperty('variant_group_id');
   });
+
+  describe('rows without a barcode', () => {
+    test('each new product and each variant gets its own EAN-13', async () => {
+      await run([
+        row({ name: 'Playera', itemid: 'P-S', variant_value: 'S' }),
+        row({ name: 'Playera', itemid: 'P-M', variant_value: 'M' }),
+        row({ name: 'Taza', itemid: 'T-1', barcode_id: '7501234567890' }),
+      ]);
+      const [s, m, taza] = items();
+      expect(s.barcode_id).toMatch(/^20\d{11}$/);
+      expect(m.barcode_id).toMatch(/^20\d{11}$/);
+      expect(s.barcode_id).not.toBe(m.barcode_id);
+      expect(taza.barcode_id).toBe('7501234567890');
+    });
+
+    test('skips a code another item of the branch already has', async () => {
+      const crypto = require('crypto');
+      const spy = jest.spyOn(crypto, 'randomInt').mockReturnValueOnce(1).mockReturnValue(2);
+      col.findOne.mockImplementation(async (q) =>
+        q && q.$or && q.$or[0].barcode_id && q.$or[0].barcode_id.$in[0].startsWith('200000000001')
+          ? { _id: 'taken', name: 'Otro', barcode_id: q.$or[0].barcode_id.$in[0] }
+          : null
+      );
+      await run([row({ name: 'Taza', itemid: 'T-1' })]);
+      expect(items()[0].barcode_id.startsWith('200000000002')).toBe(true);
+      spy.mockRestore();
+    });
+
+    test('a re-imported product keeps the code it has', async () => {
+      col.findOne.mockResolvedValueOnce({
+        _id: 'e1',
+        name: 'Chicken Biryani',
+        itemid: 'BIR-1',
+        barcode_id: '2012345678905',
+      });
+      await run([row()]);
+      const set = col.updateOne.mock.calls.map(([, u]) => u && u.$set).find(Boolean);
+      expect(set.barcode_id).toBe('2012345678905');
+    });
+  });
 });

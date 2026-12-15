@@ -7205,6 +7205,32 @@ class ItemRepository extends BaseModel {
         };
       }
 
+      /* A row without a barcode gets one, so every imported product and
+         every variant can be scanned and labelled. A re-imported product
+         keeps the code it already has; otherwise the same generator item
+         saves use (EAN-13, in-store prefix 20) picks one that no item in
+         the branch has and no other row of this file uses. */
+      for (const item of documentsToInsert) {
+        if (item.barcode_id) continue;
+        const matched = existingByRow.get(item);
+        const kept = itemBarcodes.normalize(matched && matched.barcode_id);
+        if (kept) {
+          item.barcode_id = kept;
+          continue;
+        }
+        let code = '';
+        for (let attempt = 0; attempt < 20 && (!code || seenCodes.has(code)); attempt += 1) {
+          code = await itemBarcodes.generate(collection, {
+            branchId: branchObjectId,
+            licenseId: licenseObjectId,
+          });
+        }
+        if (seenCodes.has(code))
+          throw new Error('Could not generate a unique barcode. Please retry.');
+        seenCodes.set(code, item);
+        item.barcode_id = code;
+      }
+
       /* Variant rows find their family - in the file and in the shop - before
          anything is written, so a repeated size stops the whole file. */
       const families = await importVariants.resolveFamilies(documentsToInsert, {
