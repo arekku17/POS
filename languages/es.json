@@ -5459,5 +5459,8 @@
   "lang_cancel_sale_no_permission": "No tienes permiso para cancelar ventas.",
   "lang_cancel_sale_has_returns": "Esta venta ya tiene artículos devueltos, así que no se puede cancelar de un solo paso. Devuelve los artículos restantes.",
   "lang_cancel_sale_failed": "No se pudo cancelar la venta.",
-  "lang_sale_cancelled_stock_restored": "Venta cancelada. El inventario se restauró."
+  "lang_sale_cancelled_stock_restored": "Venta cancelada. El inventario se restauró.",
+  "lang_adjust_stock_of_item": "Ajustar inventario",
+  "lang_item_options": "Opciones del artículo",
+  "lang_view_title": "Ver"
 }

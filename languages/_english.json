@@ -5270,5 +5270,8 @@
   "lang_cancel_sale_no_permission": "You do not have permission to cancel sales.",
   "lang_cancel_sale_has_returns": "This sale already has returned items, so it cannot be cancelled in one step. Return the remaining items instead.",
   "lang_cancel_sale_failed": "The sale could not be cancelled.",
-  "lang_sale_cancelled_stock_restored": "Sale cancelled. Stock was restored."
+  "lang_sale_cancelled_stock_restored": "Sale cancelled. Stock was restored.",
+  "lang_adjust_stock_of_item": "Adjust stock",
+  "lang_item_options": "Item options",
+  "lang_view_title": "View"
 }

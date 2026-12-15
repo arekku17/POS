@@ -670,6 +670,7 @@ PosnicPro.items = {
                 + '<th class="text-right i-col-price"><lang class="lang_price_title">Price</lang></th>'
                 + '<th class="text-right i-col-margin"><lang class="lang_margin">Margin</lang></th>'
                 + '<th class="text-right i-col-tax"><lang class="lang_module_tax">Tax</lang></th>'
+                + '<th class="i-col-menu" style="width:40px;"></th>'
                 + '</tr></thead><tbody>';
             list.forEach(function (r) {
                 var unit = r.unit || 'qty';
@@ -714,7 +715,15 @@ PosnicPro.items = {
                     + '<td class="text-right i-col-price">' + cur + '&nbsp;' + sell.toFixed(2) + '</td>'
                     + '<td class="text-right i-col-margin">' + marginCell + '</td>'
                     + '<td class="text-right i-col-tax q-muted">' + taxCell + '</td>'
-
+                    + '<td class="i-col-menu text-right"><div class="dropdown">'
+                    + '<button type="button" class="btn btn-sm btn-light i-row-menu" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"'
+                    + ' title="' + esc(PosnicPro.i18n.t('lang_item_options', 'Item options')) + '" aria-label="' + esc(PosnicPro.i18n.t('lang_item_options', 'Item options') + ' ' + (r.name || '')) + '">'
+                    + '<i class="feather icon-more-vertical"></i></button>'
+                    + '<div class="dropdown-menu dropdown-menu-right">'
+                    + (tracked ? '<a class="dropdown-item" data-module="item" data-access="write" href="javascript:void(0)" onclick="PosnicPro.items.openStockAdjustmentFromRow(\'' + esc(r._id) + '\'); return false;"><i class="feather icon-sliders mr-2"></i><lang class="lang_adjust_stock_of_item">Adjust stock</lang></a>' : '')
+                    + '<a class="dropdown-item" data-module="item" data-access="write" href="javascript:void(0)" onclick="hasher.setHash(\'items/' + esc(r._id) + '/edit\'); return false;"><i class="feather icon-edit-2 mr-2"></i><lang class="lang_edit_title">Edit</lang></a>'
+                    + '<a class="dropdown-item" href="javascript:void(0)" onclick="PosnicPro.items.openDoc(\'' + esc(r._id) + '\'); return false;"><i class="feather icon-eye mr-2"></i><lang class="lang_view_title">View</lang></a>'
+                    + '</div></div></td>'
                     + '</tr>';
             });
             html += '</tbody></table></div>';
@@ -833,6 +842,7 @@ PosnicPro.items = {
             + '<button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><lang class="lang_tab_more">More</lang></button>'
             + '<div class="dropdown-menu dropdown-menu-right">'
             + '<a class="dropdown-item" data-module="item" data-access="write" href="javascript:void(0)" onclick="hasher.setHash(\'items/' + esc(id) + '/clone\');"><i class="feather icon-copy mr-2"></i>Clone</a>'
+            + (tracked ? '<a class="dropdown-item" data-module="item" data-access="write" href="javascript:void(0)" onclick="PosnicPro.items.openStockAdjustmentFor(\'' + esc(id) + '\', $(\'#items_doc .p-doc-title\').text(), ' + (Number(d.available_quantity) || 0) + ');"><i class="feather icon-sliders mr-2"></i><lang class="lang_adjust_stock_of_item">Adjust stock</lang></a>' : '')
             + (real(d.barcode_id) ? '<a class="dropdown-item" href="javascript:void(0)" onclick="hasher.setHash(\'items/' + esc(id) + '/barcode\');"><i class="feather icon-align-justify mr-2"></i>Barcode labels</a>' : '')
             + '<div class="dropdown-divider"></div>'
             + '<a class="dropdown-item text-danger" data-module="item" data-access="delete" href="javascript:void(0)" onclick="PosnicPro.items.deleteAsk();"><i class="feather icon-trash mr-2"></i>Delete</a>'
@@ -2404,6 +2414,26 @@ PosnicPro.items = {
         $('#stock_adjust_modal').modal('show');
         setTimeout(function () { $('#stock_adjust_search').focus(); }, 400);
     },
+    /* Same popup, opened from one item's own menu with that item already
+       on the sheet. "Counted" starts at today's stock, so pressing Adjust
+       without typing changes nothing; the count box gets the focus. */
+    openStockAdjustmentFor: function (id, name, stock) {
+        if (!id) { return; }
+        PosnicPro.items.openStockAdjustment();
+        var current = Number(stock) || 0;
+        PosnicPro.items._adjRows[String(id)] = { name: name || '', stock: current, qty: current, prefilled: true };
+        PosnicPro.items.renderAdjRows();
+        // After openStockAdjustment's own focus on the search box.
+        setTimeout(function () { $('#stock_adjust_rows .adj-qty').first().focus().select(); }, 450);
+    },
+    openStockAdjustmentFromRow: function (id) {
+        var row = (PosnicPro.items._lastRows || []).filter(function (r) { return String(r._id) === String(id); })[0];
+        if (row) { return PosnicPro.items.openStockAdjustmentFor(id, row.name, row.available_quantity); }
+        PosnicPro.get('items/' + id, function (response) {
+            if (response.type !== 'success' || !response.data) { return; }
+            PosnicPro.items.openStockAdjustmentFor(id, response.data.name, response.data.available_quantity);
+        });
+    },
     /* The direction in force: seeded reasons imply theirs, custom says its own. */
     _adjMode: function () {
         var reason = $('#stock_adjust_reason').val();
@@ -2414,6 +2444,16 @@ PosnicPro.items = {
     },
     adjReasonChanged: function () {
         $('#stock_adjust_custom_wrap').toggle($('#stock_adjust_reason').val() === '__custom__');
+        /* A row opened from the item menu starts at its stock for a count;
+           for a loss or a receipt that would move the whole stock, so it
+           starts at zero there instead (and back again for a count). */
+        var setMode = PosnicPro.items._adjMode() === 'set';
+        Object.keys(PosnicPro.items._adjRows).forEach(function (id) {
+            var r = PosnicPro.items._adjRows[id];
+            if (!r.prefilled) { return; }
+            if (!setMode && Number(r.qty) === Number(r.stock)) { r.qty = 0; }
+            else if (setMode && Number(r.qty) === 0) { r.qty = r.stock; }
+        });
         PosnicPro.items.renderAdjRows();
     },
     renderAdjRows: function () {
@@ -5716,6 +5756,26 @@ $('#items_barcodeid').scannerDetection({
 
 $(document).on('click', '#items_list_rows tr.items-row', function () {
     PosnicPro.items.openDoc($(this).data('id'));
+});
+/* The row's three-dots menu opens its own options, not the item. */
+$(document).on('click', '#items_list_rows .i-col-menu', function (e) {
+    e.stopPropagation();
+    if (!$(e.target).closest('.i-row-menu, .dropdown-menu').length) { $(this).find('.i-row-menu').dropdown('toggle'); }
+});
+/* The list scrolls sideways, which would clip the menu on the last rows:
+   lift it to <body> while open, and close it once an option is chosen. */
+$(document).on('show.bs.dropdown', '#items_list_rows .i-col-menu .dropdown', function () {
+    var box = $(this), menu = box.find('.dropdown-menu');
+    if (!menu.length) { return; }
+    box.data('rowMenu', menu);
+    menu.appendTo('body').addClass('i-row-menu-open')
+        .off('click.irowmenu').on('click.irowmenu', '.dropdown-item', function () {
+            if (box.hasClass('show')) { box.find('.i-row-menu').dropdown('toggle'); }
+        });
+});
+$(document).on('hidden.bs.dropdown', '#items_list_rows .i-col-menu .dropdown', function () {
+    var box = $(this), menu = box.data('rowMenu');
+    if (menu) { menu.removeClass('i-row-menu-open').appendTo(box); box.removeData('rowMenu'); }
 });
 /* Ticking a row must not open it; a click anywhere in the tick cell ticks. */
 $(document).on('click', '#items_list_rows .i-col-pick', function (e) {
