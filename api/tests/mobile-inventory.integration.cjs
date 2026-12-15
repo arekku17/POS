@@ -431,3 +431,70 @@ test('overview status filters precede pagination and preserve branch isolation',
   req.query={status:'cancelled'};assert.equal((await inventory.list(req)).rows.length,0);
   req.query={status:'bad'};await assert.rejects(inventory.list(req),/Invalid inventory status/);
 });
+
+test('positive stock adjustments queue shelf labels for the added delta only, never on decreases', async () => {
+  await db.collection('items').updateOne({ _id: row._id }, { $set: { selling_price: 45, tax: 0 } });
+  const queuedJobs = [];
+  const labelDeps = {
+    queueFn: async (job) => {
+      queuedJobs.push(job);
+      return { status: true, data: { id: '64f9a1c2e3b4d5e6f70000' + String(queuedJobs.length).padStart(2, '0') } };
+    },
+  };
+
+  // Positive count (+3 from 10 -> 13) with labelsPerUnit = 2 queues 6 labels.
+  const freshRow = await db.collection('items').findOne({ _id: row._id });
+  req.body = {
+    id: 'inventory-label-pos-count',
+    mode: 'count',
+    reason: 'Count up',
+    printLabels: true,
+    labelsPerUnit: 2,
+    lines: [{ itemId: String(row._id), quantity: 13000, revision: inventory.revision(freshRow) }],
+  };
+  let draft = await inventory.prepare(req);
+  req.params = { id: draft.operationId };
+  let confirmed = await inventory.confirm(req, { labelDeps });
+  assert.equal(confirmed.state, 'complete');
+  assert.equal(confirmed.labelPrintJob.queued, true);
+  assert.equal(confirmed.labelPrintJob.totalLabels, 6);
+  assert.equal(queuedJobs.length, 1);
+  assert.equal(queuedJobs[0].kind, 'shelf_label');
+  assert.equal(queuedJobs[0].payload.entries[0].copies, 6);
+
+  // Confirm retry does not queue a second job.
+  const retried = await inventory.confirm(req, { labelDeps });
+  assert.equal(retried.labelPrintJob.totalLabels, 6);
+  assert.equal(queuedJobs.length, 1);
+
+  // Positive receive (+4) queues 4 labels.
+  req.body = {
+    id: 'inventory-label-pos-recv',
+    mode: 'receive',
+    reason: 'Restock',
+    printLabels: true,
+    labelsPerUnit: 1,
+    lines: [{ itemId: String(row._id), quantity: 4000 }],
+  };
+  draft = await inventory.prepare(req);
+  req.params = { id: draft.operationId };
+  confirmed = await inventory.confirm(req, { labelDeps });
+  assert.equal(confirmed.labelPrintJob.queued, true);
+  assert.equal(confirmed.labelPrintJob.totalLabels, 4);
+  assert.equal(queuedJobs.length, 2);
+
+  // Negative adjustment (damage -2) never queues labels even if printLabels is true.
+  req.body = {
+    id: 'inventory-label-neg-dmg',
+    mode: 'damage',
+    reason: 'Broken',
+    printLabels: true,
+    lines: [{ itemId: String(row._id), quantity: 2000 }],
+  };
+  draft = await inventory.prepare(req);
+  req.params = { id: draft.operationId };
+  confirmed = await inventory.confirm(req, { labelDeps });
+  assert.equal(confirmed.state, 'complete');
+  assert.equal(confirmed.labelPrintJob, undefined);
+  assert.equal(queuedJobs.length, 2);
+});

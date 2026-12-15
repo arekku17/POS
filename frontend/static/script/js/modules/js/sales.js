@@ -11753,7 +11753,23 @@ $(document).on('input blur', '#sales_new_item_name', function () {
 PosnicPro.sales.quickSale = {
     _tax: null,
     _count: 0,
+    _rightShiftPending: false,
+    _isRightShift: function (e) {
+        var orig = (e && e.originalEvent) || e || {};
+        return orig.code === 'ShiftRight' ||
+            e.code === 'ShiftRight' ||
+            (e.key === 'Shift' && (orig.location === 2 || e.location === 2));
+    },
+    _focusAmount: function (force) {
+        var modal = document.getElementById('quick_sale_modal');
+        var input = document.getElementById('quick_sale_amount');
+        if (!modal || !input || !$(modal).hasClass('show')) { return; }
+        var active = document.activeElement;
+        if (!force && active && active !== modal && modal.contains(active)) { return; }
+        if (active !== input) { input.focus(); }
+    },
     open: function () {
+        var self = PosnicPro.sales.quickSale;
         if (!$('#quick_sale_modal').length) {
             $('body').append(
                 '<div class="modal fade" id="quick_sale_modal" tabindex="-1" role="dialog" aria-hidden="true">' +
@@ -11761,7 +11777,7 @@ PosnicPro.sales.quickSale = {
                 '<div class="modal-header py-2"><h5 class="modal-title"><i class="feather icon-zap mr-2"></i>Quick sale</h5>' +
                 '<button type="button" class="close" data-dismiss="modal" aria-label="Close" data-t-aria-label="lang_close_title"><span aria-hidden="true">&times;</span></button></div>' +
                 '<div class="modal-body">' +
-                '<input type="number" min="0" step="any" class="form-control form-control-lg text-right mb-2" id="quick_sale_amount" placeholder="0.00" autocomplete="off" style="font-size:1.6rem;">' +
+                '<input type="number" min="0" step="any" class="form-control form-control-lg text-right mb-2" id="quick_sale_amount" placeholder="0.00" autocomplete="off" autofocus style="font-size:1.6rem;">' +
                 '<input type="text" class="form-control mb-2" id="quick_sale_note" maxlength="100" placeholder="Item name (optional)" data-t-placeholder="lang_item_name_optional" autocomplete="off">' +
                 '<small class="text-muted d-block" id="quick_sale_hint"></small>' +
                 '<small class="text-muted d-block" id="quick_sale_added"></small>' +
@@ -11784,8 +11800,49 @@ PosnicPro.sales.quickSale = {
                     $('#quick_sale_amount').focus();
                 }
             });
+            $('#quick_sale_modal').on('shown.bs.modal', function () {
+                self._rightShiftPending = false;
+                self._focusAmount(true);
+                if (typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(function () { self._focusAmount(false); });
+                }
+                setTimeout(function () { self._focusAmount(false); }, 50);
+            }).on('hidden.bs.modal', function () {
+                self._rightShiftPending = false;
+                if (!$('.modal.show:visible, .swal2-modal:visible').length &&
+                    !$('#infobar-settings-sidebar-tender-details').hasClass('sidebarview') &&
+                    $('#sales_new_item_name').is(':visible')) {
+                    $('#sales_new_item_name').focus();
+                }
+            });
+            $(document).off('.quickSaleShift').on('keydown.quickSaleShift', function (e) {
+                if (!$('#quick_sale_modal').hasClass('show')) {
+                    self._rightShiftPending = false;
+                    return;
+                }
+                if (self._isRightShift(e)) {
+                    if (!e.repeat) { self._rightShiftPending = true; }
+                    return;
+                }
+                self._rightShiftPending = false;
+            }).on('keyup.quickSaleShift', function (e) {
+                if (!$('#quick_sale_modal').hasClass('show')) {
+                    self._rightShiftPending = false;
+                    return;
+                }
+                if (self._isRightShift(e) && self._rightShiftPending && !e.repeat) {
+                    self._rightShiftPending = false;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    $('#quick_sale_modal').modal('hide');
+                }
+            });
+            $(window).off('blur.quickSaleShift').on('blur.quickSaleShift', function () {
+                self._rightShiftPending = false;
+            });
         }
         PosnicPro.sales.quickSale._count = 0;
+        self._rightShiftPending = false;
         $('#quick_sale_added').text('');
         $('#quick_sale_amount,#quick_sale_note').val('');
         // The shop's default tax, fetched once - the amount is treated as
@@ -11815,8 +11872,11 @@ PosnicPro.sales.quickSale = {
             var t = PosnicPro.sales.quickSale._tax;
             $('#quick_sale_hint').text(t.id ? t.name + ' (' + t.value + '%) included in the price' : 'No tax applied');
         }
+        var wasShown = $('#quick_sale_modal').hasClass('show');
         $('#quick_sale_modal').modal('show');
-        setTimeout(function () { $('#quick_sale_amount').focus(); }, 400);
+        if (wasShown) {
+            self._focusAmount(true);
+        }
     },
     add: function () {
         var amount = parseFloat($('#quick_sale_amount').val());

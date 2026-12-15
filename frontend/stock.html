@@ -262,6 +262,8 @@ h2{font-size:20px;margin:4px 0 16px}
       addVariant: 'Agregar variantes', addVariantTo: 'Nuevas variantes de {name}', newValues: 'Valores nuevos',
       newValuesPh: 'Ej. XL, XXL (separa con comas)', newValuesNote: 'Copian categoría, impuesto, unidad, foto y control de stock de las variantes que ya tiene. Su código de barras se genera solo.',
       priceEach: 'Precio', stockEach: 'Stock inicial de cada una', needValue: 'Escribe al menos un valor nuevo.', variantsAdded: 'Se agregaron {n} variantes a {name}',
+      defaultAxis: 'Variante', baseVariantValue: 'Valor del producto actual (opcional)', baseVariantPh: 'Ej. Original o Estándar',
+      variantPromoteNote: 'Si este producto aún no tiene variantes, se agrupará con la nueva variante y conservará su categoría, impuesto, unidad, foto y control de stock.',
       photo: 'Foto', gallery: 'Elegir de galería', camera: 'Tomar foto', removePhoto: 'Quitar foto',
       photoSaved: 'Foto guardada: {name}', photoBad: 'No se pudo leer la foto. Prueba con otra.', photoSaving: 'Guardando foto…',
       printLabels: 'Enviar etiquetas a impresora térmica', labelsPerUnit: 'Etiquetas por unidad de stock',
@@ -296,6 +298,8 @@ h2{font-size:20px;margin:4px 0 16px}
       addVariant: 'Add variants', addVariantTo: 'New variants of {name}', newValues: 'New values',
       newValuesPh: 'E.g. XL, XXL (comma separated)', newValuesNote: 'They copy category, tax, unit, photo and stock tracking from the existing variants. Their barcode is generated automatically.',
       priceEach: 'Price', stockEach: 'Opening stock for each', needValue: 'Enter at least one new value.', variantsAdded: 'Added {n} variants to {name}',
+      defaultAxis: 'Variant', baseVariantValue: 'Current product value (optional)', baseVariantPh: 'E.g. Original or Standard',
+      variantPromoteNote: 'If this product does not have variants yet, it will be grouped with the new variant while keeping its category, tax, unit, photo and stock tracking.',
       photo: 'Photo', gallery: 'Choose from gallery', camera: 'Take photo', removePhoto: 'Remove photo',
       photoSaved: 'Photo saved: {name}', photoBad: 'Could not read the photo. Try another one.', photoSaving: 'Saving photo…',
       printLabels: 'Send labels to thermal printer', labelsPerUnit: 'Labels per stock unit',
@@ -568,8 +572,36 @@ h2{font-size:20px;margin:4px 0 16px}
       return false;
     });
   }
+  function clampMultiplier(inputEl) {
+    var v = Math.round(Number(inputEl && inputEl.value) || 1);
+    return Math.max(1, Math.min(20, v));
+  }
+  function createLabelControls(container, makeField) {
+    var box = el('div');
+    var printWrap = el('label', 'check');
+    var printChk = el('input'); printChk.type = 'checkbox';
+    printChk.checked = options ? !!options.autoPrintLabels : catalogAutoPrint;
+    printWrap.appendChild(printChk);
+    printWrap.appendChild(el('span', null, t('printLabels')));
+    box.appendChild(printWrap);
+    var multInput = el('input'); multInput.type = 'number'; multInput.inputMode = 'numeric'; multInput.min = '1'; multInput.max = '20'; multInput.value = '1';
+    var multField = makeField(t('labelsPerUnit'), multInput, box);
+    var labelsHint = el('p', 'note');
+    labelsHint.style.marginBottom = '10px';
+    box.appendChild(labelsHint);
+    container.appendChild(box);
+    return {
+      box: box,
+      printChk: printChk,
+      multInput: multInput,
+      multField: multField,
+      labelsHint: labelsHint,
+      multiplier: function () { return clampMultiplier(multInput); }
+    };
+  }
   function addVariants(item) {
-    var parent = item.familyName || String(item.name || '').split(' / ')[0];
+    var hasFamily = !!item.familyId;
+    var parent = item.familyName || (hasFamily ? String(item.name || '').split(' / ')[0] : String(item.name || '').trim());
     var weighed = isWeighed(item);
     var bg = el('div', 'sheet-bg');
     var sheet = el('div', 'sheet');
@@ -578,12 +610,19 @@ h2{font-size:20px;margin:4px 0 16px}
     sheet.appendChild(el('div', 'grip'));
     sheet.appendChild(el('h3', null, t('addVariantTo', { name: parent })));
     if (item.familyAxis) sheet.appendChild(el('div', 'sub', item.familyAxis));
-    function field(label, input) {
+    function field(label, input, target) {
       var f = el('div', 'field');
       var l = el('label', null, label);
       f.appendChild(l); f.appendChild(input);
-      sheet.appendChild(f);
+      (target || sheet).appendChild(f);
       return input;
+    }
+    var axisInput = null, baseValInput = null;
+    if (!hasFamily) {
+      axisInput = el('input'); axisInput.maxLength = 60; axisInput.placeholder = t('variantNamePh');
+      field(t('variantName'), axisInput);
+      baseValInput = el('input'); baseValInput.maxLength = 60; baseValInput.placeholder = t('baseVariantPh');
+      field(t('baseVariantValue'), baseValInput);
     }
     var values = el('input'); values.maxLength = 500; values.placeholder = t('newValuesPh');
     field(t('newValues'), values);
@@ -591,24 +630,34 @@ h2{font-size:20px;margin:4px 0 16px}
     field(t('priceEach'), price);
     var qty = el('input'); qty.inputMode = weighed ? 'decimal' : 'numeric'; qty.placeholder = '0';
     if (item.tracked) field(t('stockEach'), qty);
-    var printWrap = el('label', 'check');
-    var printChk = el('input'); printChk.type = 'checkbox';
-    printChk.checked = options ? !!options.autoPrintLabels : catalogAutoPrint;
-    printWrap.appendChild(printChk);
-    printWrap.appendChild(el('span', null, t('printLabels')));
-    sheet.appendChild(printWrap);
-    var multInput = el('input'); multInput.type = 'number'; multInput.inputMode = 'numeric'; multInput.min = '1'; multInput.max = '20'; multInput.value = '1';
-    var multField = field(t('labelsPerUnit'), multInput);
-    multField.parentNode.hidden = !printChk.checked;
-    printChk.addEventListener('change', function () { multField.parentNode.hidden = !printChk.checked; });
-    sheet.appendChild(el('p', 'note', t('newValuesNote')));
+    var lblCtrl = createLabelControls(sheet, field);
+    function syncVariantLabelsHint() {
+      lblCtrl.multField.parentNode.hidden = !lblCtrl.printChk.checked;
+      lblCtrl.labelsHint.hidden = !lblCtrl.printChk.checked;
+      if (!lblCtrl.printChk.checked) return;
+      var count = values.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean).length || 1;
+      var mult = lblCtrl.multiplier();
+      if (!item.tracked) {
+        lblCtrl.labelsHint.textContent = t('labelsUntrackedHint', { n: count * mult });
+        return;
+      }
+      var q = qty.value.trim() ? num(qty.value) : 0;
+      var total = (isFinite(q) && q > 0) ? count * Math.max(1, Math.round(q * mult)) : 0;
+      lblCtrl.labelsHint.textContent = total > 0 ? t('labelsPreview', { n: total }) : t('labelsZeroHint');
+    }
+    lblCtrl.printChk.addEventListener('change', syncVariantLabelsHint);
+    lblCtrl.multInput.addEventListener('input', syncVariantLabelsHint);
+    values.addEventListener('input', syncVariantLabelsHint);
+    qty.addEventListener('input', syncVariantLabelsHint);
+    syncVariantLabelsHint();
+    sheet.appendChild(el('p', 'note', t(hasFamily ? 'newValuesNote' : 'variantPromoteNote')));
     var save = el('button', 'btn', t('addVariant')); save.type = 'button';
     sheet.appendChild(save);
     var cancel = el('button', 'btn secondary close', t('cancel')); cancel.type = 'button';
     sheet.appendChild(cancel);
     bg.appendChild(sheet);
     document.body.appendChild(bg);
-    values.focus();
+    (hasFamily ? values : axisInput).focus();
     function close() { bg.remove(); }
     cancel.addEventListener('click', close);
     bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
@@ -619,17 +668,24 @@ h2{font-size:20px;margin:4px 0 16px}
       if (!isFinite(p)) { toast(t('needPrice'), 'bad'); price.focus(); return; }
       var q = item.tracked && qty.value.trim() ? num(qty.value) : 0;
       if (!isFinite(q) || (!weighed && q % 1)) { toast(isFinite(q) ? t('wholeQty') : t('badQty'), 'bad'); qty.focus(); return; }
-      var mult = Math.max(1, Math.min(20, Math.round(Number(multInput.value) || 1)));
+      var mult = lblCtrl.multiplier();
       save.disabled = true;
-      api('/items/family/variants', {
+      var payload = {
         source: 'stock',
-        print_labels: printChk.checked,
+        print_labels: lblCtrl.printChk.checked,
         labels_per_unit: mult,
-        group_id: item.familyId,
         items: names.map(function (v) {
           return { name: parent + ' / ' + v, variant_value: v, selling_price: p, available_quantity: q };
         })
-      }).then(function (r) {
+      };
+      if (hasFamily) {
+        payload.group_id = item.familyId;
+      } else {
+        payload.base_item_id = item.id;
+        payload.variant_axis = (axisInput && axisInput.value.trim()) || t('defaultAxis');
+        if (baseValInput && baseValInput.value.trim()) payload.base_variant_value = baseValInput.value.trim();
+      }
+      api('/items/family/variants', payload).then(function (r) {
         close();
         var lbl = r && r.data && r.data.labelPrintJob && r.data.labelPrintJob.queued ? t('labelsQueued', { n: r.data.labelPrintJob.totalLabels }) : '';
         toast(t('variantsAdded', { n: names.length, name: parent }) + lbl, 'ok');
@@ -653,11 +709,9 @@ h2{font-size:20px;margin:4px 0 16px}
     sheet.appendChild(el('h3', null, item.name));
     sheet.appendChild(el('div', 'sub', [item.barcode || item.sku, t('price2', { p: fmtMoney(item.price) })].filter(Boolean).join(' · ')));
     sheet.appendChild(photoPicker(imageUrl(item.image), function (data) { return savePhoto(item, data); }).el);
-    if (item.familyId) {
-      var addV = el('button', 'btn secondary add-variant', '+ ' + t('addVariant')); addV.type = 'button';
-      addV.addEventListener('click', function () { bg.remove(); addVariants(item); });
-      sheet.appendChild(addV);
-    }
+    var addV = el('button', 'btn secondary add-variant', '+ ' + t('addVariant')); addV.type = 'button';
+    addV.addEventListener('click', function () { bg.remove(); addVariants(item); });
+    sheet.appendChild(addV);
     if (!item.tracked) {
       sheet.appendChild(el('div', 'hint', t('untracked')));
       var closeOnly = el('button', 'btn secondary close', t('close')); closeOnly.type = 'button';
@@ -698,12 +752,40 @@ h2{font-size:20px;margin:4px 0 16px}
     reason.maxLength = 500;
     reason.placeholder = t('reasonPh');
     sheet.appendChild(reason);
+    var adjLbl = createLabelControls(sheet, function (label, ctrl, target) {
+      var f = el('div', 'field');
+      f.appendChild(el('label', null, label));
+      f.appendChild(ctrl);
+      target.appendChild(f);
+      return ctrl;
+    });
     var save = el('button', 'btn', t('saveChange')); save.type = 'button';
     sheet.appendChild(save);
     var cancel = el('button', 'btn secondary close', t('cancel')); cancel.type = 'button';
     sheet.appendChild(cancel);
     bg.appendChild(sheet);
     document.body.appendChild(bg);
+
+    function positiveDeltaMilli() {
+      var v = value();
+      if (!isFinite(v)) return 0;
+      var m = Math.round(v * 1000);
+      if (mode === 'receive') return m > 0 ? m : 0;
+      if (mode === 'count') return m > have ? m - have : 0;
+      return 0;
+    }
+    function syncAdjLabels() {
+      var deltaMilli = positiveDeltaMilli();
+      adjLbl.box.hidden = deltaMilli <= 0;
+      if (deltaMilli <= 0) return;
+      adjLbl.multField.parentNode.hidden = !adjLbl.printChk.checked;
+      adjLbl.labelsHint.hidden = !adjLbl.printChk.checked;
+      if (!adjLbl.printChk.checked) return;
+      var copies = Math.max(1, Math.round((deltaMilli / 1000) * adjLbl.multiplier()));
+      adjLbl.labelsHint.textContent = t('labelsPreview', { n: copies });
+    }
+    adjLbl.printChk.addEventListener('change', syncAdjLabels);
+    adjLbl.multInput.addEventListener('input', syncAdjLabels);
 
     function setMode(m) {
       mode = m;
@@ -717,7 +799,7 @@ h2{font-size:20px;margin:4px 0 16px}
     function update() {
       var v = value();
       hint.textContent = '';
-      if (!isFinite(v)) { hint.textContent = mode === 'count' ? t('countHint') : ''; return; }
+      if (!isFinite(v)) { hint.textContent = mode === 'count' ? t('countHint') : ''; syncAdjLabels(); return; }
       var m = Math.round(v * 1000);
       var text;
       if (mode === 'count') {
@@ -727,6 +809,7 @@ h2{font-size:20px;margin:4px 0 16px}
         text = t('after', { n: fmtQty(mode === 'receive' ? have + m : have - m) });
       }
       hint.textContent = text;
+      syncAdjLabels();
     }
     input.addEventListener('input', update);
     function step(by) {
@@ -752,8 +835,11 @@ h2{font-size:20px;margin:4px 0 16px}
       var why = reason.value.trim() || t('reasonCount');
       var line = { itemId: item.id, quantity: milli };
       if (mode === 'count') line.revision = item.revision;
+      var wantPrint = positiveDeltaMilli() > 0 && adjLbl.printChk.checked;
+      var opPayload = { id: requestId(), mode: mode, reason: why, scope: scope, lines: [line], printLabels: wantPrint };
+      if (wantPrint) opPayload.labelsPerUnit = adjLbl.multiplier();
       save.disabled = true;
-      api('inventory/operations', { id: requestId(), mode: mode, reason: why, scope: scope, lines: [line] })
+      api('inventory/operations', opPayload)
         .then(function (op) {
           if (op.state === 'complete') return op;
           return api('inventory/operations/' + op.operationId + '/confirm', { scope: scope }).catch(function (e) {
@@ -763,7 +849,11 @@ h2{font-size:20px;margin:4px 0 16px}
         })
         .then(function (r) {
           close();
-          if (r.state === 'complete') { toast(t('saved', { name: item.name }), 'ok'); if (navigator.vibrate) navigator.vibrate(40); }
+          if (r.state === 'complete') {
+            var lbl = r.labelPrintJob && r.labelPrintJob.queued ? t('labelsQueued', { n: r.labelPrintJob.totalLabels }) : '';
+            toast(t('saved', { name: item.name }) + lbl, 'ok');
+            if (navigator.vibrate) navigator.vibrate(40);
+          }
           else if (r.state === 'conflict') toast(t('conflict'), 'warn');
           else toast(t('pending'), 'warn');
           search(query);
@@ -832,8 +922,7 @@ h2{font-size:20px;margin:4px 0 16px}
   /* ------------------------------------------------------- new product --- */
   var options = null, savedLists = [], printLabelsTouched = false;
   function labelMultiplier() {
-    var v = Math.round(Number($('p-labels-mult').value) || 1);
-    return Math.max(1, Math.min(20, v));
+    return clampMultiplier($('p-labels-mult'));
   }
   function updateLabelsHint() {
     var on = $('p-print-labels').checked;

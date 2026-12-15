@@ -206,7 +206,7 @@ function validate(body) {
   }
   if (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500)
     mobile.fail('An inventory reason is required.', 400);
-  return {
+  const out = {
     id: body.id,
     mode: body.mode,
     reason: body.reason.trim(),
@@ -217,6 +217,18 @@ function validate(body) {
       ...(body.mode === 'count' ? { revision: l.revision } : {}),
     })),
   };
+  if (typeof body.printLabels === 'boolean') out.printLabels = body.printLabels;
+  if (
+    body.labelsPerUnit !== undefined &&
+    body.labelsPerUnit !== null &&
+    body.labelsPerUnit !== ''
+  ) {
+    const mult = Number(body.labelsPerUnit);
+    if (!Number.isInteger(mult) || mult < 1 || mult > 20)
+      mobile.fail('Labels per unit must be between 1 and 20.', 400);
+    out.labelsPerUnit = mult;
+  }
+  return out;
 }
 function key(c, user, operation) {
   return mobile.hash([String(c.license), String(c.branchId), String(user), operation].join(':'));
@@ -242,6 +254,7 @@ function result(doc) {
     applied: doc.applied || [],
     approvalRequired: doc.approvalRequired,
     cancellation: doc.cancellation || null,
+    ...(doc.labelPrintJob ? { labelPrintJob: doc.labelPrintJob } : {}),
   };
 }
 async function prepare(req, deps = {}) {
@@ -300,6 +313,8 @@ async function prepare(req, deps = {}) {
     lines,
     approvalRequired:
       deps.requireApproval === true || permissions(req, c).approvalActions.includes(body.mode),
+    ...(typeof body.printLabels === 'boolean' ? { printLabels: body.printLabels } : {}),
+    ...(body.labelsPerUnit !== undefined ? { labelsPerUnit: body.labelsPerUnit } : {}),
     ...(deps.spoilageReference ? { spoilageReference: deps.spoilageReference } : {}),
     state: 'prepared',
     applied: [],
@@ -458,6 +473,7 @@ async function confirm(req, deps = {}) {
   );
   if (!claimed.matchedCount) return get(req);
   const conflicts = [];
+  const positivePrints = [];
   for (const line of doc.lines) {
     const marker = 'inventory_effects.' + doc._id;
     const filter = {
@@ -514,6 +530,10 @@ async function confirm(req, deps = {}) {
       conflicts.push(line.itemId);
       continue;
     }
+    const delta = Math.round((Number(effect.closing) - Number(effect.opening)) * 1000) / 1000;
+    if (delta > 0) {
+      positivePrints.push({ ...row, available_quantity: delta });
+    }
     // Explicit tenant ownership, independent of process-global model context.
     const logId = new ObjectId(mobile.hash(doc._id + ':' + line.itemId).slice(0, 24));
     await req.db.collection('stocklogs').updateOne(
@@ -566,10 +586,46 @@ async function confirm(req, deps = {}) {
       reason: 'inventory',
     });
   }
+  const printExplicit =
+    typeof doc.printLabels === 'boolean'
+      ? doc.printLabels
+      : typeof req.body?.printLabels === 'boolean'
+        ? req.body.printLabels
+        : undefined;
+  const labelsPerUnit = doc.labelsPerUnit ?? req.body?.labelsPerUnit ?? 1;
+  const shouldPrintLabels =
+    printExplicit === true ||
+    (printExplicit !== false && c.branch.inventory_policy?.autoPrintLabels === true);
+  let labelPrintJob = doc.labelPrintJob || { queued: false, totalLabels: 0, jobIds: [] };
+  if (positivePrints.length > 0 && shouldPrintLabels && !doc.labelPrintJob?.queued) {
+    try {
+      labelPrintJob = await require('./shelf-label-station').queueLabelsForItems(
+        {
+          db: req.db,
+          branch: c.branch,
+          branchId: c.branchId,
+          licenseId: c.license,
+          items: positivePrints,
+          labelsPerUnit,
+          actor: doc.actor || String(req.user.username || c.userId),
+          source: 'stock.html',
+          ticketKey: 'stock-adjust:' + String(doc._id),
+        },
+        deps.labelDeps
+      );
+    } catch (err) {
+      console.error('Shelf label queue failed after stock adjustment:', err.message);
+    }
+  }
   await operations.updateOne(
     { _id: doc._id },
     {
-      $set: { state: conflicts.length ? 'conflict' : 'complete', conflicts, updatedAt: new Date() },
+      $set: {
+        state: conflicts.length ? 'conflict' : 'complete',
+        conflicts,
+        ...(labelPrintJob.queued || doc.labelPrintJob ? { labelPrintJob } : {}),
+        updatedAt: new Date(),
+      },
     }
   );
   return get(req);

@@ -3502,6 +3502,15 @@ input:checked + .slider:before {
    shift that kept coming back. */
 #sales_new #return_table.tax-col-off thead th.th-tax-col { display: none !important; }
 #sales_new #return_table.tax-col-off td[id^="addSalesLineItemTax_"] { display: none !important; }
+/* New/Edit Sale items table: hide Discount and Tax columns while keeping
+   hidden cells in the DOM so nth-child selectors and totals/receipts work. */
+#sales_new #sales_table thead th.sales-col-disc,
+#sales_new #sales_table thead th.sales-col-tax,
+#sales_new #sales_table tbody td[id^="addSalesLineItemDiscountprint_"],
+#sales_new #sales_table tbody td[id^="addreturnLineItemDiscount_"],
+#sales_new #sales_table tbody td[name="addSalesLineItemTax"] {
+    display: none !important;
+}
 
 #sale_charges_list .sale-charge-row { border-radius: 4px; transition: background .15s ease; }
 #sale_charges_list .sale-charge-row:hover { background: #f6f8fc; }

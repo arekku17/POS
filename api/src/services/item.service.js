@@ -601,30 +601,87 @@ class ItemService {
    * All-or-nothing like createItemFamily.
    */
   async addFamilyVariants({ data, branchId, licenseId, user } = {}) {
-    const groupId = String((data && data.group_id) || '').trim();
+    const rawGroupId = String((data && data.group_id) || '').trim();
+    const baseItemId = String((data && data.base_item_id) || '').trim();
     const rows = Array.isArray(data && data.items) ? data.items : [];
-    if (!ObjectId.isValid(groupId)) {
-      return { status: false, data: null, message: 'Not a valid family id' };
-    }
     if (!rows.length) {
       return { status: false, data: null, message: 'Add at least one variant.' };
     }
-    const filter = { variant_group_id: new ObjectId(groupId) };
-    if (licenseId && ObjectId.isValid(String(licenseId))) {
-      filter.license = new ObjectId(String(licenseId));
+    if (!rawGroupId && !baseItemId) {
+      return { status: false, data: null, message: 'Not a valid family id' };
+    }
+    if (rawGroupId && !ObjectId.isValid(rawGroupId)) {
+      return { status: false, data: null, message: 'Not a valid family id' };
+    }
+    if (!rawGroupId && baseItemId && !ObjectId.isValid(baseItemId)) {
+      return { status: false, data: null, message: 'Not a valid item id' };
     }
     const collection = await this.repository.getCollection(this.repository.collectionName);
-    const members = await collection.find(filter).sort({ _id: 1 }).toArray();
-    if (!members.length) {
-      return { status: false, data: null, message: 'That family no longer exists.' };
+    let groupId = rawGroupId;
+    let members;
+    let promoteBase = null;
+    let axis = '';
+    let parentName = '';
+    let baseValue = '';
+
+    if (groupId) {
+      const filter = { variant_group_id: new ObjectId(groupId) };
+      if (licenseId && ObjectId.isValid(String(licenseId))) {
+        filter.license = new ObjectId(String(licenseId));
+      }
+      members = await collection.find(filter).sort({ _id: 1 }).toArray();
+      if (!members.length) {
+        return { status: false, data: null, message: 'That family no longer exists.' };
+      }
+    } else {
+      const baseFilter = {
+        _id: new ObjectId(baseItemId),
+        is_deleted: { $ne: true },
+        del_status: { $nin: [1, '1', true] },
+      };
+      if (licenseId && ObjectId.isValid(String(licenseId))) {
+        baseFilter.license = new ObjectId(String(licenseId));
+      }
+      if (branchId && ObjectId.isValid(String(branchId))) {
+        baseFilter.branch_id = new ObjectId(String(branchId));
+      }
+      const found = await collection.find(baseFilter).sort({ _id: 1 }).toArray();
+      const baseDoc = found[0];
+      if (!baseDoc) {
+        return { status: false, data: null, message: 'That product no longer exists.' };
+      }
+      if (baseDoc.variant_group_id && ObjectId.isValid(String(baseDoc.variant_group_id))) {
+        groupId = String(baseDoc.variant_group_id);
+        const filter = { variant_group_id: new ObjectId(groupId) };
+        if (licenseId && ObjectId.isValid(String(licenseId))) {
+          filter.license = new ObjectId(String(licenseId));
+        }
+        members = await collection.find(filter).sort({ _id: 1 }).toArray();
+        if (!members.length) members = [baseDoc];
+      } else {
+        promoteBase = baseDoc;
+        groupId = String(new ObjectId());
+        members = [baseDoc];
+        axis = String((data && data.variant_axis) || '').trim() || 'Variant';
+        parentName =
+          String((data && data.variant_parent_name) || '').trim() ||
+          String(baseDoc.variant_parent_name || '').trim() ||
+          String(baseDoc.name || '').trim();
+        baseValue =
+          String((data && data.base_variant_value) || '').trim() ||
+          String(baseDoc.variant_value || '').trim();
+      }
     }
+
     if (members.length + rows.length > 50) {
       return { status: false, data: null, message: 'At most 50 variants per family.' };
     }
     const base = members[0];
-    const axis = String(base.variant_axis || '').trim();
-    const parentName =
-      String(base.variant_parent_name || '').trim() || String(base.name || '').split(' / ')[0];
+    if (!promoteBase) {
+      axis = String(base.variant_axis || '').trim();
+      parentName =
+        String(base.variant_parent_name || '').trim() || String(base.name || '').split(' / ')[0];
+    }
     const template = familyTemplate(base);
 
     const seenValues = new Set(
@@ -636,6 +693,7 @@ class ItemService {
         )
         .filter(Boolean)
     );
+    if (baseValue) seenValues.add(baseValue.toLowerCase());
     const itemBarcodes = require('../utils/item-barcodes');
     const seenBarcodes = new Map();
     const payloads = [];
@@ -675,6 +733,17 @@ class ItemService {
       });
     }
 
+    if (promoteBase && typeof collection.updateOne === 'function') {
+      const baseSet = {
+        variant_group_id: new ObjectId(groupId),
+        variant_axis: axis,
+        variant_parent_name: parentName,
+        updated_date: new Date(),
+      };
+      if (baseValue) baseSet.variant_value = baseValue;
+      await collection.updateOne({ _id: promoteBase._id }, { $set: baseSet });
+    }
+
     const created = [];
     for (const payload of payloads) {
       const result = await this.addItem({ data: payload, branchId, licenseId, user });
@@ -687,6 +756,21 @@ class ItemService {
         await this.repository
           .hardDeleteItems(created, { licenseId })
           .catch((e) => console.error('Family rollback failed:', e.message));
+        if (promoteBase && typeof collection.updateOne === 'function') {
+          await collection
+            .updateOne(
+              { _id: promoteBase._id },
+              {
+                $unset: {
+                  variant_group_id: '',
+                  variant_axis: '',
+                  variant_value: '',
+                  variant_parent_name: '',
+                },
+              }
+            )
+            .catch((e) => console.error('Family base rollback failed:', e.message));
+        }
         return {
           status: false,
           data: { failed_variant: payload.variant_value, rolled_back: created.length },
@@ -698,6 +782,16 @@ class ItemService {
         };
       }
       created.push(newId);
+    }
+    if (promoteBase) {
+      try {
+        require('../sync/outbox').enqueue({
+          collection: 'items',
+          documentId: promoteBase._id,
+          reason: 'variant_family',
+        });
+        require('../sync/nudge').nudgeSyncAgent();
+      } catch (_) {}
     }
     return {
       status: true,

@@ -18,6 +18,7 @@ function makeService(members) {
   svc.calls = [];
   svc.deleted = [];
   svc.filters = [];
+  svc.updates = [];
   let counter = 0;
   svc.addItem = async ({ data }) => {
     svc.calls.push(data);
@@ -31,6 +32,10 @@ function makeService(members) {
       find: (filter) => {
         svc.filters.push(filter);
         return { sort: () => ({ toArray: async () => members }) };
+      },
+      updateOne: async (query, update) => {
+        svc.updates.push({ query, update });
+        return { matchedCount: 1, modifiedCount: 1 };
       },
     }),
     hardDeleteItems: async (ids) => {
@@ -126,4 +131,82 @@ test('a failure part-way removes the variants already added', async () => {
   const r = await svc.addFamilyVariants(add([{ variant_value: 'XL' }, { variant_value: 'FAIL' }]));
   expect(r.status).toBe(false);
   expect(svc.deleted).toEqual(['id-1']);
+});
+
+test('adds a variant to an existing standalone item by promoting it into a family', async () => {
+  const baseId = new ObjectId();
+  const standalone = {
+    _id: baseId,
+    name: 'Gorra',
+    track_inventory: true,
+    available_quantity: 4,
+    selling_price: 180,
+    company_price: 90,
+    category_id: '64a00000000000000000bbb1',
+    category_name: 'Accesorios',
+    unit: 'pieza',
+    image: '/uploads/gorra.jpg',
+  };
+  const svc = makeService([standalone]);
+  const r = await svc.addFamilyVariants({
+    data: {
+      base_item_id: String(baseId),
+      variant_axis: 'Color',
+      base_variant_value: 'Negro',
+      items: [{ variant_value: 'Azul', selling_price: 190, available_quantity: 2 }],
+    },
+    branchId: '64a00000000000000000bbb2',
+    licenseId: LICENSE,
+    user: { name: 'T' },
+  });
+  expect(r.status).toBe(true);
+  expect(ObjectId.isValid(r.data.variant_group_id)).toBe(true);
+  expect(r.data.created).toEqual(['id-1']);
+  expect(svc.updates).toHaveLength(1);
+  expect(svc.updates[0].query._id).toEqual(baseId);
+  expect(svc.updates[0].update.$set).toMatchObject({
+    variant_axis: 'Color',
+    variant_value: 'Negro',
+    variant_parent_name: 'Gorra',
+  });
+  expect(svc.calls[0]).toMatchObject({
+    name: 'Gorra / Azul',
+    variant_group_id: r.data.variant_group_id,
+    variant_axis: 'Color',
+    variant_value: 'Azul',
+    variant_parent_name: 'Gorra',
+    selling_price: 190,
+    available_quantity: 2,
+    inventory: true,
+  });
+});
+
+test('standalone promotion rolls back base item family fields if variant creation fails', async () => {
+  const baseId = new ObjectId();
+  const standalone = {
+    _id: baseId,
+    name: 'Gorra',
+    track_inventory: true,
+    available_quantity: 4,
+    selling_price: 180,
+  };
+  const svc = makeService([standalone]);
+  const r = await svc.addFamilyVariants({
+    data: {
+      base_item_id: String(baseId),
+      variant_axis: 'Color',
+      items: [{ variant_value: 'Rojo' }, { variant_value: 'FAIL' }],
+    },
+    licenseId: LICENSE,
+    user: { name: 'T' },
+  });
+  expect(r.status).toBe(false);
+  expect(svc.deleted).toEqual(['id-1']);
+  expect(svc.updates).toHaveLength(2);
+  expect(svc.updates[1].update.$unset).toEqual({
+    variant_group_id: '',
+    variant_axis: '',
+    variant_value: '',
+    variant_parent_name: '',
+  });
 });
