@@ -468,3 +468,40 @@ test('product image layout supports both sides and absent or unsafe photos retai
     }
     dom.window.close();
 });
+
+test('the code can sit beside the information, with chosen lines and a business logo', () => {
+    const {dom,w}=setup();
+    const logo='data:image/png;base64,iVBORw0KGgo=';
+    const item={name:'Side product',barcode_id:'7622202828256',label_price:4,label_currency_digits:2};
+    const base={codeKind:'qr',qrSize:12,currency:'$',codePosition:'left',logo:true,logoData:logo};
+    let label=w.PosnicShelfLabels.label(w.document,item,base,()=>{});
+    const row=label.querySelector('.sl-split');
+    assert.equal(row.firstChild.className,'sl-code-col'); assert.ok(row.firstChild.querySelector('.sl-qr'));
+    assert.equal(row.lastChild.className,'sl-info'); assert.equal(row.lastChild.firstChild.className,'sl-logo');
+    assert.match(row.lastChild.textContent,/Side product/);
+    label=w.PosnicShelfLabels.label(w.document,item,{...base,codePosition:'right',logoPlace:'code'},()=>{});
+    assert.equal(label.querySelector('.sl-split').lastChild.className,'sl-code-col');
+    assert.ok(label.querySelector('.sl-code-col .sl-logo'));
+    label=w.PosnicShelfLabels.label(w.document,{...item,label_price:NaN},{...base,showName:false,showPrice:false,codeText:true},()=>{});
+    assert.doesNotMatch(label.textContent,/Side product|\$/); assert.match(label.textContent,/7622202828256/);
+    label=w.PosnicShelfLabels.label(w.document,item,{...base,logoData:'javascript:alert(1)'},()=>{});
+    assert.equal(label.querySelector('.sl-logo'),null);
+    const saved=w.PosnicShelfLabels.serializeLayout(w.PosnicShelfLabels.normalizeLayout({codePosition:'left',showPrice:false,logo:true,logoData:logo,logoPlace:'code'},{}));
+    assert.deepEqual([saved.codePosition,saved.showPrice,saved.logo,saved.logoData,saved.logoPlace],['left',false,true,logo,'code']);
+    dom.window.close();
+});
+
+test('the layout step offers the code position and keeps it for the next print', async () => {
+    const {dom,w,$,next}=setup();
+    w.PosnicShelfLabels.open(); await tick();
+    $('#sl-products input[type=checkbox]').first().prop('checked',true).trigger('change');
+    next(); $('#sl-code-kind').val('qr').trigger('change');
+    $('#sl-code-position').val('left').trigger('change');
+    $('#sl-show-price').prop('checked',false).trigger('change');
+    assert.equal($('#sl-sample .sl-split .sl-code-col .sl-qr').length,1);
+    assert.doesNotMatch($('#sl-sample').text(),/1\.75/);
+    assert.equal($('#sl-logo-place-field').prop('hidden'),false);
+    const saved=JSON.parse(w.localStorage.getItem('posnic.shelf-label-layout'));
+    assert.equal(saved.codePosition,'left'); assert.equal(saved.showPrice,false);
+    dom.window.close();
+});

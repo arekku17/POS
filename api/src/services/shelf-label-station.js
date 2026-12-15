@@ -15,6 +15,9 @@ const ALLOWED_CODE_KINDS = new Set(['barcode', 'qr', 'none']);
 const ALLOWED_QR_SOURCES = new Set(['product', 'custom']);
 const ALLOWED_PHOTO_SIDES = new Set(['left', 'right']);
 const ALLOWED_ALIGNS = new Set(['left', 'center', 'right']);
+const ALLOWED_CODE_POSITIONS = new Set(['inline', 'left', 'right']);
+const LOGO_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i;
+const MAX_LOGO_CHARS = 400000;
 const ALLOWED_PRINT_METHODS = new Set(['driver', 'thermal']);
 const ALLOWED_CUT_MODES = new Set(['each', 'batch', 'none']);
 const ALLOWED_BARCODE_FORMATS = new Set([
@@ -87,6 +90,14 @@ function validateAndNormalizeLayout(raw) {
   const qrSize = numIn(raw.qrSize, 12, 10, 60);
   const photoSide = ALLOWED_PHOTO_SIDES.has(raw.photoSide) ? raw.photoSide : 'left';
   const photoWidth = numIn(raw.photoWidth, 30, 15, 50);
+  const codePosition = ALLOWED_CODE_POSITIONS.has(raw.codePosition) ? raw.codePosition : 'inline';
+  const logoData =
+    typeof raw.logoData === 'string' &&
+    raw.logoData.length <= MAX_LOGO_CHARS &&
+    LOGO_DATA.test(raw.logoData)
+      ? raw.logoData
+      : '';
+  const logoSize = numIn(raw.logoSize, 8, 3, 40);
   const address = typeof raw.address === 'string' ? raw.address.slice(0, 500) : '';
   const printMethod = ALLOWED_PRINT_METHODS.has(raw.printMethod) ? raw.printMethod : 'driver';
   const cutMode = ALLOWED_CUT_MODES.has(raw.cutMode) ? raw.cutMode : 'each';
@@ -120,6 +131,14 @@ function validateAndNormalizeLayout(raw) {
     photo: raw.photo === true,
     photoSide,
     photoWidth,
+    codePosition,
+    showName: raw.showName !== false,
+    showPrice: raw.showPrice !== false,
+    codeText: raw.codeText === true,
+    logo: raw.logo === true && !!logoData,
+    logoData,
+    logoSize,
+    logoPlace: raw.logoPlace === 'code' ? 'code' : 'info',
     barcode: codeKind === 'barcode' && raw.barcode !== false,
     barText: raw.barText !== false,
     shop: raw.shop !== false,

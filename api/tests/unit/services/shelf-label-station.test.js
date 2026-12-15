@@ -116,6 +116,35 @@ describe('shelf-label-station', () => {
     ).toThrow(/between 15 and 210/);
   });
 
+  test('keeps the code position, chosen lines and a safe business logo', () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const kept = service.validateAndNormalizeLayout({
+      codePosition: 'left',
+      showPrice: false,
+      codeText: true,
+      logo: true,
+      logoData: logo,
+      logoPlace: 'code',
+      logoSize: 12,
+    });
+    expect(kept).toMatchObject({
+      codePosition: 'left',
+      showName: true,
+      showPrice: false,
+      codeText: true,
+      logo: true,
+      logoData: logo,
+      logoPlace: 'code',
+      logoSize: 12,
+    });
+    const unsafe = service.validateAndNormalizeLayout({
+      codePosition: 'top',
+      logo: true,
+      logoData: 'javascript:alert(1)',
+    });
+    expect(unsafe).toMatchObject({ codePosition: 'inline', logo: false, logoData: '' });
+  });
+
   test('enforces branch isolation on finishJob', async () => {
     const fakeModel = {
       findOne: jest.fn(async (query) => {
