@@ -65,3 +65,21 @@ test('order list preserves its opening time and takeaway number after later upda
   expect(result.token_id).toBe('7');
   expect(result.takeaway_number).toBe(7);
 });
+
+describe('parseSalesFilters date range', () => {
+  const { parseSalesFilters } = require('../../../src/helpers/sales.helper');
+
+  test("keeps the till's own end of day, so Yesterday in Mexico stops at local midnight", () => {
+    const f = parseSalesFilters({
+      date: { $gte: '2026-12-14T06:00:00.000Z', $lte: '2026-12-15T05:59:59.999Z' },
+    });
+    expect(f.date.$gte.toISOString()).toBe('2026-12-14T06:00:00.000Z');
+    expect(f.date.$lte.toISOString()).toBe('2026-12-15T05:59:59.999Z');
+  });
+
+  test('a bare date still runs through the end of that day', () => {
+    const f = parseSalesFilters({ date: { $lte: '2026-12-15' } });
+    const end = f.date.$lte;
+    expect([end.getHours(), end.getMinutes(), end.getSeconds()]).toEqual([23, 59, 59]);
+  });
+});

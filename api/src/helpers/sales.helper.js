@@ -768,6 +768,9 @@ const SALES_FILTER_MAP = {
   customer_email: 'customer_email',
 };
 
+const isDateOnly = (value) =>
+  typeof value === 'string' && /^\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*$/.test(value);
+
 const parseSalesFilters = (rawFilters = {}) => {
   const parsed = typeof rawFilters === 'string' ? safeJsonParse(rawFilters, {}) : rawFilters || {};
 
@@ -854,8 +857,14 @@ const parseSalesFilters = (rawFilters = {}) => {
         if (range.$lte) {
           const end = parseSaleDate(range.$lte);
           if (end) {
-            // Set to end of day
-            end.setHours(23, 59, 59, 999);
+            /*
+             * A bare date means "through that day". A full timestamp is
+             * already the end the till chose in its own time zone (Today in
+             * Mexico ends 05:59:59.999Z); stretching it to 23:59 on the
+             * server's UTC clock pulled 18 hours of the next day in, so
+             * Yesterday also listed today's sales.
+             */
+            if (isDateOnly(range.$lte)) end.setHours(23, 59, 59, 999);
             filter[finalKey].$lte = end;
           }
         }
