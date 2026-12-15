@@ -4667,7 +4667,7 @@ PosnicPro = {
             customercategory: ['name', 'description'],
             // hsncode/hsndescription/tax_name are accepted by the server import;
             // they were missing here, which silently dropped them on re-import.
-            items: ['name', 'itemid', 'barcode_id', 'supplier_name', 'category_name', 'discount_amount', 'discount_percentage', 'tax', 'tax_type', 'tax_name', 'hsncode', 'hsndescription', 'mrp_price', 'company_price', 'selling_price', 'available_quantity', 'unit', 'sort_order'],
+            items: ['name', 'itemid', 'barcode_id', 'supplier_name', 'category_name', 'discount_amount', 'discount_percentage', 'tax', 'tax_type', 'tax_name', 'hsncode', 'hsndescription', 'mrp_price', 'company_price', 'selling_price', 'available_quantity', 'unit', 'sort_order', 'variant_parent_name', 'variant_axis', 'variant_value'],
             expenses: ['amount', 'type', 'category', 'recipientname', 'approvedby', 'description'],
             employees: ['Id', 'Name', 'Phone', 'Email', 'Address', 'Country', 'State', 'City']
         };
@@ -4700,7 +4700,15 @@ PosnicPro = {
                 'unit': 'unit', 'uom': 'unit', 'units': 'unit', 'measure': 'unit', 'unit of measure': 'unit',
                 'discount_amount': 'discount_amount', 'discount amount': 'discount_amount', 'discount': 'discount_amount', 'disc': 'discount_amount', 'disc amount': 'discount_amount',
                 'discount_percentage': 'discount_percentage', 'discount %': 'discount_percentage', 'discount percent': 'discount_percentage', 'discount percentage': 'discount_percentage', 'disc %': 'discount_percentage',
-                'sort_order': 'sort_order', 'sort order': 'sort_order', 'sort': 'sort_order', 'order': 'sort_order'
+                'sort_order': 'sort_order', 'sort order': 'sort_order', 'sort': 'sort_order', 'order': 'sort_order',
+                // Variants: rows that share a product name and carry a variant
+                // value are imported as one family (see api utils/import-variants).
+                'variant_parent_name': 'variant_parent_name', 'parent name': 'variant_parent_name', 'parent product': 'variant_parent_name', 'variant group': 'variant_parent_name', 'family': 'variant_parent_name',
+                'producto padre': 'variant_parent_name', 'producto base': 'variant_parent_name', 'familia': 'variant_parent_name', 'grupo de variantes': 'variant_parent_name', 'modelo': 'variant_parent_name',
+                'variant_axis': 'variant_axis', 'variant axis': 'variant_axis', 'variant type': 'variant_axis', 'option name': 'variant_axis',
+                'tipo de variante': 'variant_axis', 'atributo': 'variant_axis', 'eje': 'variant_axis',
+                'variant_value': 'variant_value', 'variant value': 'variant_value', 'variant': 'variant_value', 'option value': 'variant_value',
+                'variante': 'variant_value', 'valor de variante': 'variant_value', 'valor variante': 'variant_value', 'opcion': 'variant_value', 'opción': 'variant_value'
             }
         };
         return maps[table] || {};

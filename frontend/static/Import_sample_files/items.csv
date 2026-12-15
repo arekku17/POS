@@ -1,3 +1,5 @@
-name,itemid,barcode_id,category_name,supplier_name,discount_amount,discount_percentage,hsncode,hsndescription,tax_name,tax,tax_type,mrp_price,company_price,selling_price,available_quantity,unit,sort_order
-"Vivo V23 5G","V23-128","8901234567890","Mobiles","Vivo Distributors",0,0,"8517","Smartphones","gst18%",18,"exclusive","24999","19500","23499",10,"qty","1"
-"USB-C Fast Charger 33W","CHG-33W","8901234567891","Accessories","Vivo Distributors",0,5,"8504","Chargers","gst18%",18,"inclusive","1499","650","1199",25,"qty","2"
+name,itemid,barcode_id,category_name,supplier_name,discount_amount,discount_percentage,hsncode,hsndescription,tax_name,tax,tax_type,mrp_price,company_price,selling_price,available_quantity,unit,sort_order,variant_parent_name,variant_axis,variant_value
+"Vivo V23 5G","V23-128","8901234567890","Mobiles","Vivo Distributors",0,0,"8517","Smartphones","gst18%",18,"exclusive","24999","19500","23499",10,"qty","1",,,
+"USB-C Fast Charger 33W","CHG-33W","8901234567891","Accessories","Vivo Distributors",0,5,"8504","Chargers","gst18%",18,"inclusive","1499","650","1199",25,"qty","2",,,
+"Basic T-Shirt","TSHIRT-S","8901234567892","Clothing","Vivo Distributors",0,0,"","","",0,"inclusive","199","90","179",12,"qty","3","Basic T-Shirt","Size","S"
+"Basic T-Shirt","TSHIRT-M","8901234567893","Clothing","Vivo Distributors",0,0,"","","",0,"inclusive","199","90","179",15,"qty","4","Basic T-Shirt","Size","M"

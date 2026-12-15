@@ -32,6 +32,7 @@ const itemBarcodes = require('../utils/item-barcodes');
  * one is edited, and the disagreement shows up as an unmarked dish.
  */
 const dishColumns = require('../utils/dish-columns');
+const importVariants = require('../utils/import-variants');
 const DIET_MARKS = dishColumns.DIET_MARKS;
 const dishIcons = require('../utils/dish-icons');
 const dishFacts = require('../utils/dish-facts');
@@ -7014,6 +7015,7 @@ class ItemRepository extends BaseModel {
         item.name = String(item.name ?? '').trim();
         item.itemid = String(item.itemid ?? '').trim();
         item.barcode_id = itemBarcodes.normalize(item.barcode_id);
+        importVariants.shapeRow(item);
         const key = JSON.stringify([item.name, item.itemid]);
         if (
           uniqueCSVRecords.has(key) &&
@@ -7096,6 +7098,8 @@ class ItemRepository extends BaseModel {
             item[field] = num;
           }
         }
+
+        errorFields.push(...importVariants.rowErrors(item));
 
         if (errorFields.length > 0) {
           validationErrors.push({
@@ -7198,6 +7202,25 @@ class ItemRepository extends BaseModel {
           status: false,
           data: barcodeErrors,
           message: `${barcodeErrors[0].status} Nothing was imported. Correct the listed barcodes and try again.`,
+        };
+      }
+
+      /* Variant rows find their family - in the file and in the shop - before
+         anything is written, so a repeated size stops the whole file. */
+      const families = await importVariants.resolveFamilies(documentsToInsert, {
+        collection,
+        existingByRow,
+        rowNumbers,
+        branchObjectId,
+        licenseObjectId,
+        newGroupId: () => new ObjectId(),
+        searchPattern,
+      });
+      if (families.errors.length) {
+        return {
+          status: false,
+          data: families.errors,
+          message: `${families.errors[0].status} Nothing was imported.`,
         };
       }
 
@@ -7667,6 +7690,7 @@ class ItemRepository extends BaseModel {
           license: licenseObjectId,
           unit_id: unitId,
           unit: unitName,
+          ...(families.byRow.get(items) || {}),
         };
 
         /*
@@ -7736,6 +7760,7 @@ class ItemRepository extends BaseModel {
             sort_order: updateData.sort_order,
             unit_id: updateData.unit_id,
             unit: updateData.unit,
+            ...(families.byRow.get(items) || {}),
             ...dish.fields,
             ...(carriedNutrition ? { nutrition: carriedNutrition } : {}),
             updated_date: now,
@@ -8073,6 +8098,13 @@ class ItemRepository extends BaseModel {
       doc.tax_name = taxNameStr;
     }
 
+    /* Always present, because the CSV header is taken from the first row:
+       a file that starts with a plain product would otherwise lose the
+       variant columns for every row after it. */
+    for (const field of ['variant_parent_name', 'variant_axis', 'variant_value']) {
+      doc[field] = doc[field] === undefined || doc[field] === null ? '' : String(doc[field]);
+    }
+
     return doc;
   }
 
@@ -8109,6 +8141,9 @@ class ItemRepository extends BaseModel {
             selling_units: 1,
             stock_locations: 1,
             sort_order: 1,
+            variant_parent_name: 1,
+            variant_axis: 1,
+            variant_value: 1,
           },
         })
         .sort({ _id: -1 })
