@@ -2,6 +2,7 @@ const BaseController = require('./base.controller');
 const DashboardModel = require('../models/dashboard.model');
 const Branch = require('../models/branch.model');
 const sessionFilterUtil = require('../utils/session-filter.util');
+const zonedDay = require('../utils/zoned-day');
 
 class DashboardController extends BaseController {
   constructor() {
@@ -78,7 +79,10 @@ class DashboardController extends BaseController {
 
     const licenseId =
       req.tenantContext?.licenseId || req.user?.license || req.user?.license_id || null;
-    const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+    const timeZone =
+      req._dashboardTimeZone ||
+      zonedDay.validZone(req.user?.settings?.time_zone) ||
+      zonedDay.FALLBACK_ZONE;
 
     console.log('[DASHBOARD CONTEXT] Setting model context:', {
       branchId,
@@ -95,21 +99,48 @@ class DashboardController extends BaseController {
   async ensureContext(req) {
     const model = this.setRequestContext(req);
 
-    if (model.branchId) {
-      return model;
-    }
+    if (!model.branchId) {
+      const licenseFilter = model.licenseId ? { license: model.licenseId } : null;
 
-    const licenseFilter = model.licenseId ? { license: model.licenseId } : null;
+      const branchDoc = licenseFilter ? await Branch.findOne(licenseFilter).lean() : null;
 
-    const branchDoc = licenseFilter ? await Branch.findOne(licenseFilter).lean() : null;
-
-    if (branchDoc) {
-      model.branchId = branchDoc._id;
-      if (!model.licenseId && branchDoc.license) {
-        model.licenseId = branchDoc.license;
+      if (branchDoc) {
+        model.branchId = branchDoc._id;
+        if (!model.licenseId && branchDoc.license) {
+          model.licenseId = branchDoc.license;
+        }
+        req._dashboardTimeZone = zonedDay.branchZone(branchDoc) || undefined;
       }
     }
+
+    /*
+     * Days, weeks and months are the shop's, not the server's: the branch's
+     * own time zone decides when "today" starts. Looked up once per request.
+     */
+    if (req._dashboardTimeZone === undefined) {
+      req._dashboardTimeZone = null;
+      if (model.branchId) {
+        try {
+          const branch = await Branch.findOne(
+            { _id: model.branchId },
+            { time_zone: 1, country: 1, sortname: 1, country_id: 1 }
+          ).lean();
+          req._dashboardTimeZone = zonedDay.branchZone(branch);
+        } catch (e) {
+          // An unreadable branch id keeps the user's or the fallback zone.
+        }
+      }
+    }
+    model.timeZone =
+      req._dashboardTimeZone ||
+      zonedDay.validZone(req.user?.settings?.time_zone) ||
+      zonedDay.FALLBACK_ZONE;
     return model;
+  }
+
+  async shopTimeZone(req) {
+    const model = await this.ensureContext(req);
+    return model.timeZone;
   }
 
   /*
@@ -147,7 +178,7 @@ class DashboardController extends BaseController {
       await this.ensureContext(req);
 
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
       const filteredDateRange = await sessionFilterUtil.applySessionFilter(req, originalDateRange);
 
@@ -220,7 +251,7 @@ class DashboardController extends BaseController {
   async getDashboardPaymentModeData(req, res) {
     try {
       const { filter = 'today' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       await this.ensureContext(req);
@@ -265,7 +296,7 @@ class DashboardController extends BaseController {
   async getPendingActivities(req, res) {
     try {
       const { filter = 'today' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       await this.ensureContext(req);
@@ -364,7 +395,7 @@ class DashboardController extends BaseController {
   async getDashboardTopPerformers(req, res) {
     try {
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       await this.ensureContext(req);
@@ -414,7 +445,7 @@ class DashboardController extends BaseController {
       await this.ensureContext(req);
 
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       // Apply session filtering if user has permission
@@ -477,7 +508,7 @@ class DashboardController extends BaseController {
       await this.ensureContext(req);
 
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
       const filteredDateRange = await sessionFilterUtil.applySessionFilter(req, originalDateRange);
 
@@ -523,7 +554,7 @@ class DashboardController extends BaseController {
       await this.ensureContext(req);
 
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       // Apply session filtering if user has permission
@@ -572,7 +603,7 @@ class DashboardController extends BaseController {
       await this.ensureContext(req);
 
       const { filter = 'month' } = req.query;
-      const timeZone = req.user?.settings?.time_zone || 'Asia/Kolkata';
+      const timeZone = await this.shopTimeZone(req);
       const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
 
       // Apply session filtering if user has permission
@@ -607,72 +638,9 @@ class DashboardController extends BaseController {
     }
   }
 
-  getDatesBasedOnFilter(filter, timeZone) {
-    const now = new Date();
-    const start = new Date();
-
-    // Match PHP filter values exactly: 'day', 'week', 'month', 'year'
-    switch (filter.toLowerCase()) {
-      case 'day':
-      case 'today':
-        // PHP: DateTime("now", timezone)
-        start.setHours(0, 0, 0, 0);
-        return {
-          start_date: start,
-          end_date: new Date(now.setHours(23, 59, 59, 999)),
-        };
-
-      // Braced: a const declared in a bare case belongs to the whole switch, so
-      // it is in scope - and in its temporal dead zone - inside every other
-      // branch too.
-      case 'yesterday': {
-        start.setDate(now.getDate() - 1);
-        start.setHours(0, 0, 0, 0);
-        const yesterdayEnd = new Date(start);
-        yesterdayEnd.setHours(23, 59, 59, 999);
-        return {
-          start_date: start,
-          end_date: yesterdayEnd,
-        };
-      }
-
-      case 'week': {
-        // PHP: DateTime("last Sunday", timezone)
-        const dayOfWeek = now.getDay(); // 0 = Sunday
-        start.setDate(now.getDate() - dayOfWeek);
-        start.setHours(0, 0, 0, 0);
-        return {
-          start_date: start,
-          end_date: now,
-        };
-      }
-
-      case 'month':
-        // PHP: DateTime("first day of this month", timezone)
-        start.setDate(1);
-        start.setHours(0, 0, 0, 0);
-        return {
-          start_date: start,
-          end_date: now,
-        };
-
-      case 'year':
-        // PHP: DateTime("first day of january this year", timezone)
-        start.setMonth(0, 1);
-        start.setHours(0, 0, 0, 0);
-        return {
-          start_date: start,
-          end_date: now,
-        };
-
-      default:
-        // Default to 'day' like PHP
-        start.setHours(0, 0, 0, 0);
-        return {
-          start_date: start,
-          end_date: new Date(now.setHours(23, 59, 59, 999)),
-        };
-    }
+  getDatesBasedOnFilter(filter, timeZone, now = new Date()) {
+    // 'day', 'week', 'month', 'year' as in PHP, counted on the shop's clock.
+    return zonedDay.periodRange(filter, timeZone, now);
   }
 
   /**

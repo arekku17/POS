@@ -866,6 +866,41 @@ describe('DashboardModel — getOverviewModel()', () => {
     });
   });
 
+  test('counts Spanish and renamed card methods in the Card total', async () => {
+    jest.spyOn(dm, 'getDashboardTotalAmountsModel').mockResolvedValue({ status: true, data: {} });
+    jest.spyOn(dm, 'getDashboardPaymentModeDataModel').mockResolvedValue({
+      status: true,
+      data: {
+        pay_mode_series: [
+          'Efectivo',
+          'Tarjeta',
+          'Tarjeta de Débito',
+          'Terminal',
+          'Crédito',
+          'Gift card',
+        ],
+        percentage_series: [0, 0, 0, 0, 0, 0],
+        paymode_data: [
+          { amount: 100 },
+          { amount: 200 },
+          { amount: 30 },
+          { amount: 5 },
+          { amount: 40 },
+          { amount: 7 },
+        ],
+      },
+    });
+    jest
+      .spyOn(dm, 'getDashboardBestSellingProductsModel')
+      .mockResolvedValue({ status: true, data: {} });
+    jest.spyOn(dm, 'getLowStockSummary').mockResolvedValue({ count: 0, items: [] });
+    jest.spyOn(dm, 'getProfitSummaryModel').mockResolvedValue({ status: true, data: {} });
+    jest.spyOn(dm, 'sumCollectionField').mockResolvedValue(0);
+
+    const r = await dm.getOverviewModel(range, { financials: true });
+    expect(r.data.kpis).toMatchObject({ total_cash: 100, total_card: 235, total_upi: 0 });
+  });
+
   test('hides profit and rupee amounts from a non-financial user, and never runs the profit query', async () => {
     jest.spyOn(dm, 'getDashboardTotalAmountsModel').mockResolvedValue({ status: true, data: {} });
     jest.spyOn(dm, 'getDashboardPaymentModeDataModel').mockResolvedValue({

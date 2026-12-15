@@ -1089,97 +1089,84 @@ describe('ensureContext — Branch.findOne fallback', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
-  test('skips Branch.findOne when user already has branch_id', async () => {
+  test('with a branch_id, reads only that branch, for its time zone', async () => {
+    Branch.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ time_zone: 'Asia/Calcutta', country: 'Mexico' }),
+    });
     mdl.getDashboardPaymentModeDataModel.mockResolvedValue({
       status: true,
       data: {},
       message: 'success',
     });
 
+    const req = mockReq();
     const res = mockRes();
-    await controller.getDashboardPaymentModeData(mockReq(), res);
+    await controller.getDashboardPaymentModeData(req, res);
 
-    expect(Branch.findOne).not.toHaveBeenCalled();
+    expect(Branch.findOne).toHaveBeenCalledTimes(1);
+    expect(Object.keys(Branch.findOne.mock.calls[0][0])).toEqual(['_id']);
+    // A Mexican shop left on the India default counts days in Mexico City.
+    expect(req.dashboardModel.timeZone).toBe('America/Mexico_City');
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test("uses the branch's own zone when it has one", async () => {
+    Branch.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ time_zone: 'America/Merida', country: 'Mexico' }),
+    });
+    mdl.getDashboardPaymentModeDataModel.mockResolvedValue({ status: true, data: {} });
+
+    const req = mockReq();
+    await controller.getDashboardPaymentModeData(req, mockRes());
+
+    expect(req.dashboardModel.timeZone).toBe('America/Merida');
   });
 });
 
 // ─── getDatesBasedOnFilter ─────────────────────────────────────────────────────
 
 describe('getDatesBasedOnFilter', () => {
-  const getRange = (filter) => controller.getDatesBasedOnFilter(filter, 'Asia/Kolkata');
+  // 6:30 PM on Tue 15 Dec 2026 in Mexico City, already the 16th in UTC.
+  const now = new Date('2026-12-16T00:30:00Z');
+  const getRange = (filter, zone = 'America/Mexico_City') =>
+    controller.getDatesBasedOnFilter(filter, zone, now);
+  const iso = (r) => [r.start_date.toISOString(), r.end_date.toISOString()];
 
-  test("returns today at 00:00:00 to 23:59:59 for filter 'today'", () => {
-    const { start_date, end_date } = getRange('today');
-    const now = new Date();
-    expect(start_date.toDateString()).toBe(now.toDateString());
-    expect(start_date.getHours()).toBe(0);
-    expect(start_date.getMinutes()).toBe(0);
-    expect(start_date.getSeconds()).toBe(0);
-    expect(end_date.getHours()).toBe(23);
-    expect(end_date.getMinutes()).toBe(59);
-    expect(end_date.getSeconds()).toBe(59);
+  test("'today' is the shop's whole day, not the server's (no 6 PM rollover)", () => {
+    expect(iso(getRange('today'))).toEqual([
+      '2026-12-15T06:00:00.000Z',
+      '2026-12-16T05:59:59.999Z',
+    ]);
   });
 
-  test("returns same range as 'today' for filter 'day'", () => {
-    const { start_date, end_date } = getRange('day');
-    expect(start_date.getHours()).toBe(0);
-    expect(end_date.getHours()).toBe(23);
-    expect(start_date.toDateString()).toBe(new Date().toDateString());
+  test("'day' and unknown filters behave as 'today'; filters are case-insensitive", () => {
+    expect(iso(getRange('day'))).toEqual(iso(getRange('today')));
+    expect(iso(getRange('quarterly'))).toEqual(iso(getRange('today')));
+    expect(iso(getRange('MONTH'))).toEqual(iso(getRange('month')));
   });
 
-  test("returns yesterday 00:00:00–23:59:59 for filter 'yesterday'", () => {
-    const { start_date, end_date } = getRange('yesterday');
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    expect(start_date.toDateString()).toBe(yesterday.toDateString());
-    expect(end_date.toDateString()).toBe(yesterday.toDateString());
-    expect(start_date.getHours()).toBe(0);
-    expect(end_date.getHours()).toBe(23);
-    expect(end_date.getMinutes()).toBe(59);
+  test("'yesterday' is the previous local day", () => {
+    expect(iso(getRange('yesterday'))).toEqual([
+      '2026-12-14T06:00:00.000Z',
+      '2026-12-15T05:59:59.999Z',
+    ]);
   });
 
-  test("returns range starting on Sunday for filter 'week'", () => {
-    const { start_date } = getRange('week');
-    expect(start_date.getDay()).toBe(0);
-    expect(start_date.getHours()).toBe(0);
+  test("'week' starts on the local Sunday; 'month' and 'year' on their first local day", () => {
+    expect(getRange('week').start_date.toISOString()).toBe('2026-12-13T06:00:00.000Z');
+    expect(getRange('month').start_date.toISOString()).toBe('2026-12-01T06:00:00.000Z');
+    expect(getRange('year').start_date.toISOString()).toBe('2026-01-01T06:00:00.000Z');
+    expect(getRange('year').end_date).toBe(now);
   });
 
-  test("returns range starting on 1st of current month for filter 'month'", () => {
-    const { start_date } = getRange('month');
-    expect(start_date.getDate()).toBe(1);
-    expect(start_date.getHours()).toBe(0);
-  });
-
-  test("returns range starting on January 1st for filter 'year'", () => {
-    const { start_date } = getRange('year');
-    expect(start_date.getMonth()).toBe(0);
-    expect(start_date.getDate()).toBe(1);
-    expect(start_date.getHours()).toBe(0);
-  });
-
-  test("defaults to today's range for an unknown/invalid filter", () => {
-    const { start_date, end_date } = getRange('quarterly');
-    expect(start_date.toDateString()).toBe(new Date().toDateString());
-    expect(start_date.getHours()).toBe(0);
-    expect(end_date.getHours()).toBe(23);
-  });
-
-  test("is case-insensitive — 'MONTH' behaves as 'month'", () => {
-    const { start_date } = getRange('MONTH');
-    expect(start_date.getDate()).toBe(1);
-    expect(start_date.getHours()).toBe(0);
-  });
-
-  test("is case-insensitive — 'YEAR' behaves as 'year'", () => {
-    const { start_date } = getRange('YEAR');
-    expect(start_date.getMonth()).toBe(0);
-    expect(start_date.getDate()).toBe(1);
+  test('uses the zone it is given', () => {
+    expect(getRange('today', 'Asia/Kolkata').start_date.toISOString()).toBe(
+      '2026-12-15T18:30:00.000Z'
+    );
   });
 
   test('start_date is always before end_date for every known filter', () => {
-    const filters = ['today', 'day', 'yesterday', 'week', 'month', 'year'];
-    filters.forEach((filter) => {
+    ['today', 'day', 'yesterday', 'week', 'month', 'year'].forEach((filter) => {
       const { start_date, end_date } = getRange(filter);
       expect(start_date.getTime()).toBeLessThanOrEqual(end_date.getTime());
     });

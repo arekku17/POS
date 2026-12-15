@@ -11,6 +11,30 @@ const quotes = require(quotesFile).map((quote, index) => ({
   tamilquote: quote.tamilquote || quote.text || '',
 }));
 
+/*
+ * Which headline total a payment method counts towards. Methods are named by
+ * the shop, so a Mexican till has "Tarjeta", "Tarjeta de débito" or
+ * "Terminal" where the stock list says "Card"; only exact English card names
+ * used to count, so a Spanish shop's card total read 0. A printed reference
+ * after the name, accents and case are ignored. Plain "Crédito" (on account)
+ * and gift cards are not card payments.
+ */
+function paymentKind(mode) {
+  const m = String(mode || '')
+    .split(' · ')[0]
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  if (!m) return null;
+  if (/cash|efectivo/.test(m)) return 'cash';
+  if (/upi|gpay|phonepe|paytm/.test(m)) return 'upi';
+  if (/gift|regalo|vale/.test(m)) return null;
+  if (/card|tarjeta|terminal|\btpv\b|visa|master ?card|amex|american express|debito/.test(m))
+    return 'card';
+  return null;
+}
+
 class DashboardModel extends BaseModel {
   constructor() {
     super('branches');
@@ -87,12 +111,38 @@ class DashboardModel extends BaseModel {
               // Convert multi_payment object to array of key-value pairs.
               // Guard against non-object types (arrays, strings, null), which
               // would cause $objectToArray to throw.
+              // Newer tills store a list of { method, amount } rows instead.
               payment_entries: {
-                $cond: [
-                  { $eq: [{ $type: '$multi_payment' }, 'object'] },
-                  { $objectToArray: '$multi_payment' },
-                  [],
-                ],
+                $switch: {
+                  branches: [
+                    {
+                      case: { $eq: [{ $type: '$multi_payment' }, 'object'] },
+                      then: { $objectToArray: '$multi_payment' },
+                    },
+                    {
+                      case: { $eq: [{ $type: '$multi_payment' }, 'array'] },
+                      then: {
+                        $map: {
+                          input: {
+                            $filter: {
+                              input: '$multi_payment',
+                              as: 'p',
+                              cond: { $eq: [{ $type: '$$p' }, 'object'] },
+                            },
+                          },
+                          as: 'p',
+                          in: {
+                            k: {
+                              $ifNull: ['$$p.method', { $ifNull: ['$$p.payment_mode', 'Others'] }],
+                            },
+                            v: { $ifNull: ['$$p.amount', 0] },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                  default: [],
+                },
               },
             },
           },
@@ -837,11 +887,11 @@ class DashboardModel extends BaseModel {
       // Mode names live in pay_mode_series, amounts in paymode_data, aligned by
       // index - the same pairing the payment mix above uses.
       (payment.pay_mode_series || []).forEach((mode, i) => {
-        const m = String(mode || '').toLowerCase();
         const amt = Number(((payment.paymode_data || [])[i] || {}).amount) || 0;
-        if (/cash/.test(m)) cash += amt;
-        else if (/upi|gpay|phonepe|paytm/.test(m)) upi += amt;
-        else if (/^(?:(?:credit|debit)[ _-]*)?cards?$/.test(m.trim())) card += amt;
+        const kind = paymentKind(mode);
+        if (kind === 'cash') cash += amt;
+        else if (kind === 'upi') upi += amt;
+        else if (kind === 'card') card += amt;
       });
       kpis = {
         total_sales: round(salesAmounts.reduce((a, b) => a + b, 0)),
@@ -1200,3 +1250,4 @@ class DashboardModel extends BaseModel {
 }
 
 module.exports = DashboardModel;
+module.exports.paymentKind = paymentKind;
