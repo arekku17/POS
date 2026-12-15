@@ -12,17 +12,6 @@
     // Payload of one BLE packet at the default ATT MTU (23 - 3 bytes of header).
     var SAFE_CHUNK = 20;
 
-    /* Chrome on Windows often keeps the default 23-byte ATT MTU with cheap BLE
-       printers, and Windows does not split a write-without-response that is
-       longer than one packet: the rest of a 128-byte chunk is lost. Inside a
-       raster image that shows up as blank bands and jumps in the receipt,
-       while iOS and Android (larger MTU) print the same bytes fine. */
-    function isWindows() {
-        var uad = navigator.userAgentData;
-        if (uad && uad.platform) return /windows/i.test(uad.platform);
-        return /Windows/i.test(navigator.userAgent || '');
-    }
-
     function savedChunk() {
         var value = null;
         try { value = parseInt(localStorage.getItem('bt_printer_chunk'), 10); } catch (_) { /* private mode */ }
@@ -33,10 +22,10 @@
         constructor() {
             this.printCharacteristic = null;
             this.printDevice = null;
-            // 128 bytes avoids overflowing the buffer of BLE thermal printers;
-            // Windows sends one packet per write (see isWindows above).
-            // localStorage bt_printer_chunk overrides it for an odd printer.
-            this.batchSize = savedChunk() || (isWindows() ? SAFE_CHUNK : 128);
+            // 128 bytes avoids overflowing the buffer of BLE thermal printers.
+            // localStorage bt_printer_chunk overrides it for an odd printer;
+            // a link that refuses 128 drops to SAFE_CHUNK on its own.
+            this.batchSize = savedChunk() || 128;
             this.onConnected = function () {};
             this.onDisconnected = function () {};
             // Stable bound references so the listeners can be removed again.

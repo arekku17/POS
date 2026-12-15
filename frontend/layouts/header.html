@@ -228,6 +228,11 @@
                                         <option value="58">58 mm</option>
                                         <option value="80">80 mm</option>
                                     </select>
+                                    <label for="bt_printer_mode" style="font-size:12px;margin-bottom:2px;"><lang class="lang_bt_printer_mode">Image mode</lang></label>
+                                    <select id="bt_printer_mode" class="form-control form-control-sm" style="margin-bottom:8px;" onclick="event.stopPropagation();">
+                                        <option value="lines" data-t="lang_bt_printer_mode_lines">Line by line (recommended)</option>
+                                        <option value="raster" data-t="lang_bt_printer_mode_raster">Whole image (faster)</option>
+                                    </select>
                                     <button type="button" class="btn btn-primary btn-sm btn-block" id="bt_printer_connect"><lang class="lang_bt_printer_connect">Connect printer</lang></button>
                                     <button type="button" class="btn btn-outline-primary btn-sm btn-block" id="bt_printer_test" style="display:none;"><lang class="lang_bt_printer_test">Print test</lang></button>
                                     <button type="button" class="btn btn-outline-danger btn-sm btn-block" id="bt_printer_disconnect" style="display:none;"><lang class="lang_bt_printer_disconnect">Disconnect</lang></button>

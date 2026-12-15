@@ -14,6 +14,7 @@
     'use strict';
     var STORE_PAPER = 'bt_printer_paper';
     var STORE_DEVICE = 'bt_printer_device_id';
+    var STORE_MODE = 'bt_printer_image_mode';
     // Printable width of the print head, in dots at 203 dpi.
     var PAPER = {
         '58': { contentMm: 48, dots: 384 },
@@ -59,6 +60,23 @@
         refresh();
     }
 
+    /* 'lines' (default): the receipt goes as 24-dot image lines (ESC *),
+       each ended by a line feed. The printer prints a line only once it has
+       all of it, so a slow Bluetooth link (Windows) just pauses between
+       lines. 'raster': one GS v 0 image, which the printer starts printing
+       while it still arrives; when the data comes slower than the paper
+       moves, rows get torn and blank gaps appear. */
+    function imageMode() {
+        var saved = null;
+        try { saved = localStorage.getItem(STORE_MODE); } catch (_) { /* private mode */ }
+        return saved === 'raster' ? 'raster' : 'lines';
+    }
+
+    function setImageMode(value) {
+        try { localStorage.setItem(STORE_MODE, value === 'raster' ? 'raster' : 'lines'); } catch (_) { /* private mode */ }
+        refresh();
+    }
+
     function refresh() {
         var li = document.getElementById('bt_printer_li');
         if (!li) return;
@@ -74,6 +92,7 @@
         $('#bt_printer_connect').toggle(!connected);
         $('#bt_printer_test, #bt_printer_disconnect').toggle(connected);
         $('#bt_printer_paper').val(paper());
+        $('#bt_printer_mode').val(imageMode());
     }
 
     function connect() {
@@ -176,12 +195,62 @@
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(canvas, 0, 0, width, height);
 
-        // One image for the whole receipt, as the printer handled it before.
-        var encoder = new window.EscPosEncoder({ imageMode: 'raster', columns: format === '80' ? 48 : 32 });
-        encoder.initialize();
-        encoder.image(full, width, full.height, 'atkinson');
-        encoder.newline().newline().newline().newline();
-        return encoder.encode();
+        if (imageMode() === 'raster') {
+            // One image for the whole receipt.
+            var encoder = new window.EscPosEncoder({ imageMode: 'raster', columns: format === '80' ? 48 : 32 });
+            encoder.initialize();
+            encoder.image(full, width, full.height, 'atkinson');
+            encoder.newline().newline().newline().newline();
+            return encoder.encode();
+        }
+        return encodeLines(full, width);
+    }
+
+    /* Atkinson dithering to 1 bit, then one ESC * 33 (24-dot) line per band
+       with the line spacing set to exactly 24 dots, so bands touch. */
+    function encodeLines(canvas, width) {
+        var height = Math.ceil(canvas.height / 24) * 24;
+        var rgba = canvas.getContext('2d').getImageData(0, 0, width, canvas.height).data;
+        var gray = new Float32Array(width * height).fill(255);
+        for (var i = 0; i < width * canvas.height; i++) {
+            gray[i] = rgba[i * 4] * 0.299 + rgba[i * 4 + 1] * 0.587 + rgba[i * 4 + 2] * 0.114;
+        }
+        var black = new Uint8Array(width * height);
+        var spread = [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]];
+        for (var y = 0; y < height; y++) {
+            for (var x = 0; x < width; x++) {
+                var at = y * width + x;
+                var old = gray[at];
+                var value = old < 128 ? 0 : 255;
+                black[at] = value === 0 ? 1 : 0;
+                var err = (old - value) / 8;
+                for (var k = 0; k < spread.length; k++) {
+                    var nx = x + spread[k][0];
+                    var ny = y + spread[k][1];
+                    if (nx >= 0 && nx < width && ny < height) gray[ny * width + nx] += err;
+                }
+            }
+        }
+        var bands = height / 24;
+        var out = new Uint8Array(5 + bands * (5 + width * 3 + 1) + 2 + 4);
+        var p = 0;
+        out.set([27, 64, 27, 51, 24], p); p += 5; // initialize; line spacing 24 dots
+        for (var band = 0; band < bands; band++) {
+            out.set([27, 42, 33, width & 255, (width >> 8) & 255], p); p += 5;
+            for (var col = 0; col < width; col++) {
+                for (var part = 0; part < 3; part++) {
+                    var byte = 0;
+                    for (var bit = 0; bit < 8; bit++) {
+                        var row = band * 24 + part * 8 + bit;
+                        if (black[row * width + col]) byte |= 0x80 >> bit;
+                    }
+                    out[p++] = byte;
+                }
+            }
+            out[p++] = 10;
+        }
+        out.set([27, 50, 10, 10, 10, 10], p); // default line spacing, feed out
+        return out;
     }
 
     /* Print one rendered receipt (receipt designer HTML) on the connected
@@ -213,7 +282,8 @@
         .on('click', '#bt_printer_disconnect', function (e) { e.preventDefault(); disconnect(); })
         .on('click', '#bt_printer_test', function (e) { e.preventDefault(); printTest(); })
         .on('show.bs.dropdown', '#dropdown-bt-printer', function () { refresh(); })
-        .on('change', '#bt_printer_paper', function () { setPaper(this.value); });
+        .on('change', '#bt_printer_paper', function () { setPaper(this.value); })
+        .on('change', '#bt_printer_mode', function () { setImageMode(this.value); });
 
     $(function () {
         refresh();
