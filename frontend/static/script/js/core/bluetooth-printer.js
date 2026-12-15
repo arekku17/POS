@@ -9,13 +9,34 @@
     var SERVICE = '000018f0-0000-1000-8000-00805f9b34fb';
     var CHARACTERISTIC = '00002af1-0000-1000-8000-00805f9b34fb';
     var delay = function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); };
+    // Payload of one BLE packet at the default ATT MTU (23 - 3 bytes of header).
+    var SAFE_CHUNK = 20;
+
+    /* Chrome on Windows often keeps the default 23-byte ATT MTU with cheap BLE
+       printers, and Windows does not split a write-without-response that is
+       longer than one packet: the rest of a 128-byte chunk is lost. Inside a
+       raster image that shows up as blank bands and jumps in the receipt,
+       while iOS and Android (larger MTU) print the same bytes fine. */
+    function isWindows() {
+        var uad = navigator.userAgentData;
+        if (uad && uad.platform) return /windows/i.test(uad.platform);
+        return /Windows/i.test(navigator.userAgent || '');
+    }
+
+    function savedChunk() {
+        var value = null;
+        try { value = parseInt(localStorage.getItem('bt_printer_chunk'), 10); } catch (_) { /* private mode */ }
+        return value >= SAFE_CHUNK && value <= 512 ? value : null;
+    }
 
     class ThermalPrinter {
         constructor() {
             this.printCharacteristic = null;
             this.printDevice = null;
-            // 128 bytes avoids overflowing the buffer of BLE thermal printers.
-            this.batchSize = 128;
+            // 128 bytes avoids overflowing the buffer of BLE thermal printers;
+            // Windows sends one packet per write (see isWindows above).
+            // localStorage bt_printer_chunk overrides it for an odd printer.
+            this.batchSize = savedChunk() || (isWindows() ? SAFE_CHUNK : 128);
             this.onConnected = function () {};
             this.onDisconnected = function () {};
             // Stable bound references so the listeners can be removed again.
@@ -98,20 +119,43 @@
             });
         }
 
+        async writeChunk(chunk) {
+            var characteristic = this.printCharacteristic;
+            if (!characteristic) throw new Error('Printer is not connected.');
+            // Write without response when supported: no duplicate lines from ACK retries.
+            if (characteristic.writeValueWithoutResponse && !(characteristic.properties && characteristic.properties.writeWithoutResponse === false)) {
+                await characteristic.writeValueWithoutResponse(chunk);
+            } else {
+                await characteristic.writeValue(chunk);
+            }
+        }
+
         async sendBatch(data) {
             if (!this.printCharacteristic) {
                 throw new Error('Printer is not connected.');
             }
-            var characteristic = this.printCharacteristic;
-            for (var index = 0; index < data.length; index += this.batchSize) {
-                var chunk = data.slice(index, index + this.batchSize);
-                // Write without response when supported: no duplicate lines from ACK retries.
-                if (characteristic.writeValueWithoutResponse) {
-                    await characteristic.writeValueWithoutResponse(chunk);
-                } else {
-                    await characteristic.writeValue(chunk);
+            var index = 0;
+            var sinceRest = 0;
+            while (index < data.length) {
+                var size = this.batchSize;
+                var chunk = data.slice(index, index + size);
+                try {
+                    await this.writeChunk(chunk);
+                } catch (error) {
+                    // A chunk longer than the link allows: retry it, and the
+                    // rest of the job, one packet at a time.
+                    if (size <= SAFE_CHUNK || !this.printCharacteristic) throw error;
+                    this.batchSize = SAFE_CHUNK;
+                    continue;
                 }
-                await delay(15);
+                index += chunk.length;
+                sinceRest += chunk.length;
+                // Pace by bytes, not by writes, so small packets keep the same
+                // steady flow (~8 KB/s) without flooding the printer's buffer.
+                if (sinceRest >= 128) {
+                    sinceRest = 0;
+                    await delay(15);
+                }
             }
         }
 
