@@ -859,13 +859,38 @@ PosnicPro.quickreport = {
     if (!report) { PosnicPro.alert('warning', PosnicPro.i18n.t('lang_run_the_report_first_then_print_the_slip', 'Run the report first, then print the slip.')); return false; }
 
     var bt = PosnicPro.bluetoothPrinter;
+    // EoloPrinter (local print server, on by default) gets the slip too.
+    var eolo = PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.enabled() ? PosnicPro.eoloPrinter : null;
+    var slipFor = function (paper) {
+      return PosnicPro.quickreport._slipHtml(PosnicPro.quickreport._slipDoc(report), paper === '80' ? 72 : 48);
+    };
+    var toEolo = function () {
+      return eolo.printHtml(slipFor(eolo.paper()));
+    };
     if (bt && bt.isConnected()) {
       var paper = bt.paper();
-      var html = PosnicPro.quickreport._slipHtml(PosnicPro.quickreport._slipDoc(report), paper === '80' ? 72 : 48);
-      bt.printHtml(html, paper).then(function () {
+      if (eolo) {
+        toEolo().then(function () {
+          PosnicPro.alert('success', 'Corte de caja enviado a EoloPrinter.');
+        }).catch(function (err) {
+          PosnicPro.alert('warning', (err && err.message) || 'No se pudo enviar el corte a EoloPrinter.');
+        });
+      }
+      bt.printHtml(slipFor(paper), paper).then(function () {
         PosnicPro.alert('success', 'Corte de caja enviado a la impresora Bluetooth.');
       }).catch(function (err) {
         PosnicPro.alert('error', (err && err.message) || 'No se pudo imprimir el corte de caja.');
+      });
+      return false;
+    }
+    if (eolo) {
+      // Printed by EoloPrinter: no browser print dialog on top of it. If the
+      // program is closed, say so and print through the browser as before.
+      toEolo().then(function () {
+        PosnicPro.alert('success', 'Corte de caja enviado a EoloPrinter.');
+      }).catch(function (err) {
+        PosnicPro.alert('warning', (err && err.message) || 'No se pudo enviar el corte a EoloPrinter.');
+        PosnicPro.quickreport._printSlipFrame(PosnicPro.quickreport._slipHtml(PosnicPro.quickreport._slipDoc(report), 72));
       });
       return false;
     }
@@ -885,6 +910,24 @@ PosnicPro.quickreport = {
       + '<script>setTimeout(function(){window.focus();window.print();},80);<' + '/script></body></html>');
     w.document.close();
     return false;
+  },
+
+  /* Browser print dialog from a hidden frame: unlike window.open it still
+     works after waiting on EoloPrinter (no click to open a pop-up from). */
+  _printSlipFrame: function (h) {
+    var frame = $('<iframe title="Corte de caja" sandbox="allow-same-origin allow-modals">').css({
+      position: 'fixed', left: '-10000px', top: 0, width: '80mm', height: '1000px', border: 0
+    });
+    frame.on('load', function () {
+      var win = frame[0].contentWindow;
+      win.onafterprint = function () { frame.remove(); };
+      win.focus();
+      win.print();
+      setTimeout(function () { frame.remove(); }, 60000);
+    });
+    frame.attr('srcdoc', '<html><head><meta charset="utf-8"><title>Corte de caja</title><style>'
+      + '@page{margin:4mm;}body{margin:0;background:#fff;}'
+      + '</style></head><body>' + h + '</body></html>').appendTo('body');
   },
 
   /*

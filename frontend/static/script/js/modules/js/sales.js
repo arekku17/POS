@@ -9318,10 +9318,12 @@ PosnicPro.sales.recentMenu = {
  * resume = the existing hold route.
  */
 PosnicPro.sales.parkedMenu = {
-    // A connected Bluetooth printer is the cashier's opt-in to print every paid sale.
+    // A connected Bluetooth printer is the cashier's opt-in to print every paid
+    // sale. So is EoloPrinter once a print has reached it in this browser.
     printEnabled: function (value) {
         return value === true || value === 'true' ||
-            !!(PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.isConnected());
+            !!(PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.isConnected()) ||
+            !!(PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.ready());
     },
     clearing: false,
     clearAll: function () {

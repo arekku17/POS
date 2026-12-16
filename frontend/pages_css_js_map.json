@@ -145,6 +145,7 @@
             "static/script/js/core/print-settings.js",
             "static/script/js/core/bluetooth-printer.js",
             "static/script/js/core/bluetooth-receipt.js",
+            "static/script/js/core/eolo-printer.js",
             "../api/src/helpers/printable-menu-design.js",
             "static/script/js/core/printable-menu-renderer.js",
             "static/script/js/modules/js/printable-menu.js",

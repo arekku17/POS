@@ -500,12 +500,34 @@
                 }).catch(failure);
         }
         var bluetooth = PosnicPro.bluetoothPrinter;
-        if (bluetooth && bluetooth.isConnected() && ['58', '80', '112'].indexOf(format) !== -1) {
+        var roll = ['58', '80', '112'].indexOf(format) !== -1;
+        // EoloPrinter (local print server, on by default) gets every roll
+        // receipt too. Its failure never stops the other rails.
+        var eolo = roll && PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.enabled() ? PosnicPro.eoloPrinter : null;
+        var eoloFailed = function (error) {
+            PosnicPro.alert('warning', (error && error.message) || 'EoloPrinter');
+            return null;
+        };
+        if (bluetooth && bluetooth.isConnected() && roll) {
+            if (eolo) eolo.printHtml(html, format).catch(eoloFailed);
             return bluetooth.printHtml(html, format).then(function () {
                 if (!options.sample && !options.batch) PosnicPro.afterPrint();
                 return { success: true, bluetooth: true };
             }).catch(failure);
         }
+        if (eolo) {
+            // Printed by EoloPrinter: no browser print dialog on top of it.
+            // Program closed or refusing: say so and open the dialog as before.
+            return eolo.printHtml(html, format).then(function () {
+                if (!options.sample && !options.batch) PosnicPro.afterPrint();
+                return { success: true, eolo: true };
+            }, function (error) {
+                eoloFailed(error);
+                return dialog();
+            });
+        }
+        return dialog();
+        function dialog() {
         var frame = $('<iframe title="Receipt print" data-t-title="lang_receipt_print" sandbox="allow-same-origin allow-modals">').css({ position: 'fixed', left: '-10000px', top: 0, width: contract.formats[format].width + 'mm', height: '1000px', border: 0 });
         return new Promise(function (resolve, reject) {
             var loadTimeout = setTimeout(function () { frame.remove(); reject(new Error(label('Print failed'))); }, 15000);
@@ -521,6 +543,7 @@
             });
             frame.attr('srcdoc', doc).appendTo('body');
         }).catch(failure);
+        }
     }
     async function printSale(data, requested, kitchenBill, options) {
         options = options || {};

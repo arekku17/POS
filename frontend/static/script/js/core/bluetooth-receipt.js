@@ -80,8 +80,16 @@
     function refresh() {
         var li = document.getElementById('bt_printer_li');
         if (!li) return;
-        if (!supported()) { li.style.display = 'none'; return; }
+        // The same menu holds the EoloPrinter settings, which work wherever
+        // the web app runs; only the Bluetooth part needs Web Bluetooth.
+        var eolo = PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.supported();
+        if (!supported()) {
+            li.style.display = eolo ? '' : 'none';
+            $('#bt_printer_box').hide();
+            return;
+        }
         li.style.display = '';
+        $('#bt_printer_box').show();
         var connected = isConnected();
         var name = connected && printer.printDevice ? (printer.printDevice.name || '') : '';
         $('#bt_printer_btn').toggleClass('bt-printer-on', connected);
@@ -266,6 +274,26 @@
             .finally(function () { busy = false; });
     }
 
+    /* The receipt as a black-and-white PNG (data URL) exactly as wide as the
+       print head, for printers fed by another program (EoloPrinter). */
+    function renderImage(html, format) {
+        var chosen = PAPER[format] ? format : paper();
+        var spec = PAPER[chosen];
+        var libs = window.html2canvas ? Promise.resolve() : PosnicPro.lazy.load('html2canvas');
+        return libs.then(function () { return renderToCanvas(html, chosen); }).then(function (canvas) {
+            var height = Math.max(8, Math.round(canvas.height * spec.dots / canvas.width));
+            var out = document.createElement('canvas');
+            out.width = spec.dots;
+            out.height = height;
+            var ctx = out.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, out.width, out.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(canvas, 0, 0, spec.dots, height);
+            return out.toDataURL('image/png');
+        });
+    }
+
     function printTest() {
         var now = new Date().toLocaleString('es-MX');
         var html = '<article class="rd-document" data-receipt-design="' + paper() + '" style="font-family:Arial,sans-serif;font-size:14px;text-align:center;padding:2mm 0">' +
@@ -297,6 +325,7 @@
         connect: connect,
         disconnect: disconnect,
         printHtml: printHtml,
+        renderImage: renderImage,
         refresh: refresh
     };
 
