@@ -2540,6 +2540,7 @@ PosnicPro.sales = {
             $('#infobar-settings-sidebar-tender-details').show();
             if (PosnicPro.askposnic) PosnicPro.askposnic.checkoutPaymentReady();
             if (focusTender) $('#tendered_amount').focus();
+            if (PosnicPro.sales.quickPay) PosnicPro.sales.quickPay.ready();
         }
     },
     paymentMethodEnabled: function (name) {
@@ -4651,6 +4652,7 @@ PosnicPro.sales.addSale = {
                         });
                     }
                     var askPrint = PosnicPro.askposnic && PosnicPro.askposnic.checkout && PosnicPro.askposnic.checkout.print === true;
+                    if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.takePrint()) { askPrint = true; }
                     if (PosnicPro.askposnic) PosnicPro.askposnic.checkout = null;
                     $('#ask_checkout_payment').remove();
                     if (PosnicPro.sales.saleProcess !== 'KOT' && (PosnicPro.sales.parkedMenu.printEnabled(response.data.print) || askPrint)) {
@@ -11832,6 +11834,7 @@ PosnicPro.sales.quickSale = {
                 '<input type="text" class="form-control mb-2" id="quick_sale_note" maxlength="100" placeholder="Item name (optional)" data-t-placeholder="lang_item_name_optional" autocomplete="off">' +
                 '<small class="text-muted d-block" id="quick_sale_hint"></small>' +
                 '<small class="text-muted d-block" id="quick_sale_added"></small>' +
+                '<small class="text-muted d-block mt-1" id="quick_sale_keys"><kbd>E</kbd> cobrar en efectivo · <kbd>T</kbd> cobrar con tarjeta (e imprime)</small>' +
                 '</div>' +
                 '<div class="modal-footer py-2">' +
                 '<button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal"><lang class="lang_cancel_title">Cancel</lang></button>' +
@@ -11992,6 +11995,150 @@ PosnicPro.sales.quickSale = {
         });
     }
 };
+
+/*
+ * Cobro rápido (owner ask, 2026-12-16): in the quick sale pad, E charges the
+ * sale as cash and T as card, and the receipt prints - no tender screen to
+ * click through. An amount still in the box is added to the cart first.
+ *
+ * The charge goes through the normal tender (openTenderModel) and the normal
+ * Save (cartOrderSubmit), the same path Ask Posnic's "Cash - complete & print"
+ * uses, so tax, stock, register and approval rules all still apply. Nothing
+ * here posts a sale on its own.
+ */
+PosnicPro.sales.quickPay = {
+    _pending: null,     // { kind, at } between the key and the tender being ready
+    _print: false,      // the next saved sale prints
+    _busy: false,
+    PATTERNS: {
+        cash: /cash|efectivo/,
+        card: /card|tarjeta|terminal|\btpv\b|debito|credito|visa|master ?card|amex/
+    },
+    _norm: function (v) {
+        return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    },
+    _cartHasItems: function () {
+        return $('#sales_new_items_tbody tr[id^="touch_row_"]').length > 0;
+    },
+    /* E / T pressed in the quick sale pad. */
+    start: function (kind) {
+        var self = PosnicPro.sales.quickPay;
+        var sales = PosnicPro.sales;
+        if (self._busy || sales.submissionInProgress || sales._loadingPaymentMethods) { return; }
+        // New sales only: not a return, an edit, a payment on an old bill or KOT.
+        if (window.location.hash !== '#/sales/new' || sales.SaleAction !== 'add' ||
+            sales.paymentOnlyMode || sales.saleProcess === 'KOT' || sales.saleProcess === 'edit') { return; }
+        var amount = parseFloat($('#quick_sale_amount').val());
+        var hasAmount = Number.isFinite(amount) && amount > 0;
+        if (!hasAmount && !self._cartHasItems()) {
+            PosnicPro.alert('warning', PosnicPro.i18n.t('lang_quick_pay_empty', 'Escribe un monto o agrega productos antes de cobrar.'));
+            $('#quick_sale_amount').focus();
+            return;
+        }
+        self._busy = true;
+        var charge = function () {
+            $('#quick_sale_modal').one('hidden.bs.modal', function () {
+                self._busy = false;
+                self._pending = { kind: kind, at: Date.now() };
+                sales.openTenderModel();
+            }).modal('hide');
+        };
+        if (!hasAmount) { charge(); return; }
+        // add() is async: it disables its button while the line is saved,
+        // then empties the box on success or leaves it filled on failure.
+        sales.quickSale.add();
+        var tries = 0;
+        var wait = setInterval(function () {
+            tries += 1;
+            if ($('#quick_sale_add').prop('disabled') && tries < 200) { return; }
+            clearInterval(wait);
+            if ($('#quick_sale_amount').val() === '') {
+                // totals are recalculated just after the row is drawn
+                setTimeout(charge, 150);
+            } else {
+                self._busy = false;   // add() already said why it failed
+            }
+        }, 50);
+    },
+    /* Called by openTenderModel once the tender and its methods are drawn. */
+    ready: function () {
+        var self = PosnicPro.sales.quickPay;
+        var sales = PosnicPro.sales;
+        var pending = self._pending;
+        self._pending = null;
+        if (!pending || Date.now() - pending.at > 15000) { return; }
+        if (sales.SaleAction !== 'add' || sales.paymentOnlyMode || sales.saleProcess === 'KOT' || sales.saleProcess === 'edit') { return; }
+        var pattern = self.PATTERNS[pending.kind];
+        var input = $('#payment_id .payment_mode').filter(function () {
+            return pattern.test(self._norm(this.id)) || pattern.test(self._norm(this.value));
+        }).first();
+        if (!input.length) {
+            PosnicPro.alert('warning', pending.kind === 'card'
+                ? PosnicPro.i18n.t('lang_quick_pay_no_card', 'No hay un método de pago "Tarjeta" activo. Agrégalo en Configuración > Pagos o elige el método aquí.')
+                : PosnicPro.i18n.t('lang_quick_pay_no_cash', 'El pago en efectivo está desactivado. Elige el método aquí.'));
+            return;
+        }
+        var mode = input.attr('id');
+        var total = Number(sales.extraDiscount.sale_new_tot);
+        if (!Number.isFinite(total) || total <= 0) { return; }
+        var amount = total.toFixed(2);
+        $('#unpaid_payment_toggle').prop('checked', true).trigger('change');
+        $('#wallet_balance').prop('checked', false);
+        $('#Partial_amount').val(amount);
+        input.closest('.btn-payment-method,.btn-payment-mode').trigger('click');
+        $('.payment_mode').val(mode);
+        input.prop('checked', true);
+        $('.payment-amount-input').val('0.00');
+        input.closest('.payment-method-card').find('.payment-amount-input').val(amount).trigger('input');
+        $('#tendered_amount').val(amount).trigger('keyup');
+        // multi-payment keeps Save disabled until the split adds up
+        $('#save_btn').prop('disabled', false);
+        self._print = true;
+        sales.addSale.cartOrderSubmit();
+        // A refused save leaves the tender open for the cashier; don't let the
+        // print request leak into some later, unrelated sale.
+        setTimeout(function () { self._print = false; }, 30000);
+    },
+    takePrint: function () {
+        var self = PosnicPro.sales.quickPay;
+        var p = self._print;
+        self._print = false;
+        return p;
+    }
+};
+// E / T inside the quick sale pad. Not from the item-name box, where E and T
+// are just letters being typed.
+document.addEventListener('keydown', function (e) {
+    var modal = document.getElementById('quick_sale_modal');
+    if (!modal || !$(modal).hasClass('show')) { return; }
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat) { return; }
+    var k = String(e.key || '').toLowerCase();
+    if (k !== 'e' && k !== 't') { return; }
+    var t = e.target;
+    if (t && t.id === 'quick_sale_note') { return; }
+    if (t && t !== modal && !modal.contains(t) && t !== document.body) { return; }
+    e.preventDefault();
+    e.stopPropagation();
+    PosnicPro.sales.quickPay.start(k === 'e' ? 'cash' : 'card');
+}, true);
+// "+" on Nueva venta opens the quick sale pad - from the product search box
+// too (where the cursor almost always is), but not from other fields such as
+// quantity or price, and not over another dialog or the payment panel.
+document.addEventListener('keydown', function (e) {
+    if (e.key !== '+' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { return; }
+    if (window.location.hash !== '#/sales/new') { return; }
+    var t = e.target;
+    var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (typing && t.id !== 'sales_new_item_name') { return; }
+    if ($('.modal.show:visible, .swal2-modal:visible, .swal-overlay--show-modal').length ||
+        $('#infobar-settings-sidebar-tender-details').hasClass('sidebarview')) { return; }
+    // Quick sale switched off in settings hides its button: no shortcut either.
+    if (!$('#quick_sale_btn').length || $('#quick_sale_btn').css('display') === 'none') { return; }
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) { return; }
+    PosnicPro.sales.quickSale.open();
+}, true);
 /*
  * Discounts are a POS power (owner ask): the discount_apply permission
  * gates the sale-screen discount editor; a cashier without it gets the
