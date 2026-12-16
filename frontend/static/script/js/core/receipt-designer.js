@@ -209,7 +209,7 @@
         var layout = contract.layoutFor(designs, format);
         var sheet = !!contract.formats[format].height;
         var currency = (typeof data.currency_type === 'string' ? data.currency_type : '') || PosnicPro.local.get('currencySign') || '';
-        var money = function (v) { return esc(currency) + ' ' + esc(Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
+        var money = function (v) { return esc(currency) + ' ' + esc(Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
         // Payment methods are stored in English (Cash, Card...); print them in
         // the receipt's language. A printed reference after " · " is kept.
         var methodKeys = { cash: 'lang_cash', card: 'lang_card', 'credit card': 'lang_card', 'debit card': 'lang_card',
