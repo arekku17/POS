@@ -1,5 +1,6 @@
 const { reportableSales, reportSaleTotal, reportSaleTax } = require('../helpers/reportable-sales');
 const BaseModel = require('./base.model');
+const zonedDay = require('../utils/zoned-day');
 const { ObjectId } = require('mongodb');
 const path = require('path');
 
@@ -826,6 +827,83 @@ class DashboardModel extends BaseModel {
   }
 
   /*
+   * Sales over the chosen period for the dashboard's line chart, on the
+   * shop's clock. Today is split by hour (00-23; hours still to come are null
+   * so the line stops at the current hour); every longer period is split by
+   * day, with days that had no sale shown as 0 rather than skipped. Amounts
+   * use the same sale total and reportable-sales rule as the Total Sales KPI,
+   * so the chart and the headline figure always agree.
+   */
+  async getSalesChartModel(data, now = new Date()) {
+    try {
+      const tz = zonedDay.validZone(this.timeZone) || zonedDay.FALLBACK_ZONE;
+      const filter = (data && data.filter) || 'day';
+      const hourly = filter === 'day' || filter === 'today';
+      const from = new Date(BaseModel.startingDate(data.starting_date, tz) || 0);
+      const to = new Date(BaseModel.endingDate(data.ending_date, tz) || now.getTime());
+      const match = this.getContextMatch({
+        date: { $gte: from, $lte: to },
+        ...reportableSales(),
+      });
+      const bucket = hourly
+        ? { $hour: { date: '$date', timezone: tz } }
+        : { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: tz } };
+      const sales = await this.getCollection('sales');
+      const rows = await sales
+        .aggregate([
+          { $match: match },
+          // One amount per sale, as the Total Sales KPI counts it.
+          {
+            $group: {
+              _id: { bucket, sales_id: '$sales_id', amount: reportSaleTotal() },
+            },
+          },
+          { $group: { _id: '$_id.bucket', amount: { $sum: '$_id.amount' }, count: { $sum: 1 } } },
+        ])
+        .toArray();
+      const byKey = {};
+      rows.forEach((r) => {
+        byKey[String(r._id)] = r;
+      });
+      const round = (v) => Math.round((Number(v) || 0) * 100) / 100;
+      const points = [];
+      if (hourly) {
+        const today = zonedDay.wallClock(now, tz);
+        const fromDay = zonedDay.wallClock(from, tz);
+        const isToday =
+          fromDay.year === today.year && fromDay.month === today.month && fromDay.day === today.day;
+        const lastHour = isToday ? today.hour : 23;
+        for (let h = 0; h < 24; h++) {
+          const r = byKey[String(h)];
+          points.push({
+            key: String(h).padStart(2, '0') + ':00',
+            amount: h > lastHour ? null : round(r && r.amount),
+            count: h > lastHour ? null : (r && r.count) || 0,
+          });
+        }
+      } else {
+        const a = zonedDay.wallClock(from, tz);
+        const b = zonedDay.wallClock(to < now ? to : now, tz);
+        const start = Date.UTC(a.year, a.month, a.day);
+        const end = Date.UTC(b.year, b.month, b.day);
+        for (let t = start, i = 0; t <= end && i < 400; t += 86400000, i++) {
+          const key = new Date(t).toISOString().slice(0, 10);
+          const r = byKey[key];
+          points.push({ key, amount: round(r && r.amount), count: (r && r.count) || 0 });
+        }
+      }
+      return {
+        status: true,
+        data: { unit: hourly ? 'hour' : 'day', time_zone: tz, points },
+        message: 'sales chart',
+      };
+    } catch (error) {
+      console.error('Error in getSalesChartModel:', error);
+      return { status: false, data: null, message: error.message };
+    }
+  }
+
+  /*
    * One call for the whole dashboard.
    *
    * The dashboard is every user's first screen, so it used to fire eight
@@ -838,12 +916,13 @@ class DashboardModel extends BaseModel {
    */
   async getOverviewModel(data, options = {}) {
     const financials = !!(options && options.financials);
-    const [totalsR, paymentR, topR, lowStock, profitR] = await Promise.all([
+    const [totalsR, paymentR, topR, lowStock, profitR, chartR] = await Promise.all([
       this.getDashboardTotalAmountsModel(data),
       this.getDashboardPaymentModeDataModel(data),
       this.getDashboardBestSellingProductsModel(data),
       this.getLowStockSummary(data),
       financials ? this.getProfitSummaryModel(data) : Promise.resolve(null),
+      financials ? this.getSalesChartModel(data) : Promise.resolve(null),
     ]);
 
     const totals = (totalsR && totalsR.data) || {};
@@ -920,6 +999,9 @@ class DashboardModel extends BaseModel {
         topItems: top,
         lowStock,
         profit: financials ? (profitR && profitR.data) || null : null,
+        // Sales line chart: by hour for today, by day otherwise. Money, so
+        // financial layer only, like the KPIs.
+        salesChart: financials ? (chartR && chartR.data) || null : null,
       },
       message: 'overview',
     };

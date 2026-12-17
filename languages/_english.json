@@ -5302,5 +5302,7 @@
   "lang_sl_logo_place_code": "Under the code",
   "lang_sl_logo_type": "Choose a PNG, JPG, WEBP or GIF image.",
   "lang_sl_logo_failed": "The logo could not be read. Upload it from this computer.",
-  "lang_sl_logo_no_branch": "This branch has no logo. Upload one from this computer."
+  "lang_sl_logo_no_branch": "This branch has no logo. Upload one from this computer.",
+  "lang_sales_by_hour": "Sales by hour",
+  "lang_sales_by_day": "Sales by day"
 }

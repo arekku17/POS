@@ -8137,3 +8137,16 @@ dialog.lf-options-panel header button[aria-label="Close"] {
 
 
 #returnreceivingreport_new:has(#return-receiving-product-tab-line.active) :is(#return-report-search,#return-report-filters,.return-detail-chip) {display:none;}
+
+/* Dashboard sales line chart (dashboard.js renderSalesChart). */
+.dashboard-sales-chart { position: relative; min-height: 230px; width: 100%; overflow: hidden; }
+.dashboard-sales-chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.dashboard-sales-chart .sales-chart-tip {
+    position: absolute; pointer-events: none; z-index: 2; white-space: nowrap;
+    background: #fff; border: 1px solid #e6e9ef; border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(20, 30, 50, .12); padding: 6px 10px; font-size: 12px; line-height: 1.35;
+}
+.dashboard-sales-chart .sct-label { color: #8a94a6; }
+.dashboard-sales-chart .sct-label::first-letter { text-transform: uppercase; }
+.dashboard-sales-chart .sct-value { font-weight: 700; font-size: 14px; color: #2c3542; }
+.dashboard-sales-chart .sct-count { color: #8a94a6; }

@@ -926,3 +926,66 @@ describe('DashboardModel — getOverviewModel()', () => {
     expect(profitSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('DashboardModel — getSalesChartModel()', () => {
+  test('today: 24 hourly points in the shop zone, future hours null', async () => {
+    dm.timeZone = 'America/Mexico_City';
+    const col = makeCollection({
+      aggregate: makeAggregateMock([
+        { _id: 9, amount: 120.5, count: 2 },
+        { _id: 13, amount: 80, count: 1 },
+      ]),
+    });
+    jest.spyOn(dm, 'getCollection').mockResolvedValue(col);
+    // 2026-12-17 14:30 in Mexico City (UTC-6).
+    const now = new Date('2026-12-17T20:30:00Z');
+    const r = await dm.getSalesChartModel(
+      {
+        filter: 'day',
+        starting_date: new Date('2026-12-17T06:00:00Z'),
+        ending_date: new Date('2026-12-18T05:59:59.999Z'),
+      },
+      now
+    );
+    expect(r.status).toBe(true);
+    expect(r.data.unit).toBe('hour');
+    expect(r.data.points).toHaveLength(24);
+    expect(r.data.points[9]).toEqual({ key: '09:00', amount: 120.5, count: 2 });
+    expect(r.data.points[13].amount).toBe(80);
+    expect(r.data.points[14]).toEqual({ key: '14:00', amount: 0, count: 0 });
+    expect(r.data.points[15].amount).toBeNull();
+    const pipeline = col.aggregate.mock.calls[0][0];
+    expect(JSON.stringify(pipeline)).toContain('"$hour"');
+    expect(JSON.stringify(pipeline)).toContain('America/Mexico_City');
+  });
+
+  test('week and longer: one point per day up to today, gaps filled with 0', async () => {
+    dm.timeZone = 'America/Mexico_City';
+    const col = makeCollection({
+      aggregate: makeAggregateMock([{ _id: '2026-12-15', amount: 300, count: 4 }]),
+    });
+    jest.spyOn(dm, 'getCollection').mockResolvedValue(col);
+    const now = new Date('2026-12-17T20:30:00Z');
+    const r = await dm.getSalesChartModel(
+      { filter: 'week', starting_date: new Date('2026-12-13T06:00:00Z'), ending_date: now },
+      now
+    );
+    expect(r.data.unit).toBe('day');
+    expect(r.data.points.map((p) => p.key)).toEqual([
+      '2026-12-13',
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+    ]);
+    expect(r.data.points[2]).toEqual({ key: '2026-12-15', amount: 300, count: 4 });
+    expect(r.data.points[0].amount).toBe(0);
+    expect(JSON.stringify(col.aggregate.mock.calls[0][0])).toContain('%Y-%m-%d');
+  });
+
+  test('returns status:false when the query fails', async () => {
+    jest.spyOn(dm, 'getCollection').mockRejectedValue(new Error('DB down'));
+    const r = await dm.getSalesChartModel({ filter: 'day' });
+    expect(r.status).toBe(false);
+  });
+});

@@ -5491,5 +5491,7 @@
   "lang_sl_logo_place_code": "Debajo del código",
   "lang_sl_logo_type": "Elige una imagen PNG, JPG, WEBP o GIF.",
   "lang_sl_logo_failed": "No se pudo leer el logo. Súbelo desde este equipo.",
-  "lang_sl_logo_no_branch": "Esta sucursal no tiene logo. Sube uno desde este equipo."
+  "lang_sl_logo_no_branch": "Esta sucursal no tiene logo. Sube uno desde este equipo.",
+  "lang_sales_by_hour": "Ventas por hora",
+  "lang_sales_by_day": "Ventas por día"
 }
