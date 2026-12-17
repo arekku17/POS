@@ -543,7 +543,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "Posnic",
+      "owner": "arekku17",
       "repo": "POS",
       "releaseType": "release",
       "private": false

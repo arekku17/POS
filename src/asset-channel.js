@@ -29,7 +29,9 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const FEED_BASE = 'https://github.com/Posnic/POS/releases/latest/download';
+// This shop's own copy (arekku17/POS), not upstream Posnic: an upstream
+// update would replace the shop's own changes on the next close.
+const FEED_BASE = 'https://github.com/arekku17/POS/releases/latest/download';
 
 /* Plain numeric semver compare; returns <0, 0, >0. Non-semver never wins. */
 function compareVersions(a, b) {

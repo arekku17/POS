@@ -73,7 +73,16 @@ function renderReport(doc, options = {}) {
         const rows = (section.rows || []).filter((x) => x && x.name);
         if (!rows.length) break;
         if (section.name) r.bold(true).line(section.name).bold(false);
-        for (const row of rows) r.item(row.name, row.qty, row.amount);
+        for (const row of rows) {
+          if (row.price == null || row.price === '') {
+            r.item(row.name, row.qty, row.amount);
+            continue;
+          }
+          // Corte de caja: the product on its own line(s), then
+          // "qty x unit price" with the line total, as on the web slip.
+          for (const line of wrapText(row.name, width)) r.line(line);
+          r.pair('  ' + row.qty + ' x ' + row.price, row.amount, { bold: true });
+        }
         r.rule();
         break;
       }

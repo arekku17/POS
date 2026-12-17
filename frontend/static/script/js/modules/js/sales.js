@@ -8749,8 +8749,11 @@ PosnicPro.sales.categoryTabs = {
         PosnicPro.get('categories/getCategoriesWithValidItems', function (response) {
             tabs._loading = null;
             if (response && response.type === 'success' && Array.isArray(response.data)) {
-                tabs._cats = response.data.filter(function (c) { return c && c.id; });
-                done.resolve(tabs._cats);
+                var cats = response.data.filter(function (c) { return c && c.id; });
+                // An empty list is not kept: the first categories (sample
+                // data, a first product) then show without a reload.
+                tabs._cats = cats.length ? cats : null;
+                done.resolve(cats);
             } else {
                 done.reject();
             }
