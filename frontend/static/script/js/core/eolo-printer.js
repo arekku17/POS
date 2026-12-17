@@ -127,9 +127,31 @@
         }, function (error) {
             write(STORE_OK, null);
             refresh();
-            throw new Error(t('lang_eolo_printer_unreachable', 'Could not reach EoloPrinter. Check that the program is open, the port is right and this site is in its allowed origins.')
-                + ' (localhost:' + port() + (error && error.name === 'AbortError' ? ', timeout' : '') + ')');
+            var where = ' (localhost:' + port() + (error && error.name === 'AbortError' ? ', timeout' : '') + ')';
+            return networkPermission().then(function (state) {
+                // Chrome/Edge ask before a site on the internet may reach this
+                // computer (Local Network Access). Without it the request never
+                // leaves the browser, so the program sees nothing.
+                if (state === 'denied' || state === 'prompt') {
+                    throw new Error(t('lang_eolo_printer_permission', 'The browser blocked access to this computer. Click the padlock next to the address, open the site permissions, set "Local network access" to Allow and reload the page.') + where);
+                }
+                throw new Error(t('lang_eolo_printer_unreachable', 'Could not reach EoloPrinter. Check that the program is open, the port is right and this site is in its allowed origins.') + where);
+            });
         }).finally(function () { clearTimeout(timer); });
+    }
+
+    /* 'granted', 'denied', 'prompt' or '' where the browser has no such
+       permission (Firefox, Safari, older Chrome). */
+    function networkPermission() {
+        if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('');
+        var names = ['loopback-network', 'local-network-access'];
+        var i = 0;
+        function next() {
+            if (i >= names.length) return Promise.resolve('');
+            return navigator.permissions.query({ name: names[i++] })
+                .then(function (status) { return status.state; }, next);
+        }
+        return next();
     }
 
     /* Draw receipt-designer HTML to a PNG at the head's width and print it. */
