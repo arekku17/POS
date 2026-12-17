@@ -80,7 +80,13 @@ const cspDirectives = {
        frontend/public/script/vendor/print-js/ under its MIT licence. */
   ],
   'script-src-attr': ["'self'", "'unsafe-inline'"],
-  'connect-src': ["'self'"],
+  'connect-src': [
+    "'self'",
+    // EoloPrinter: the shop's local print server on this computer
+    // (eolo-printer.js), on whatever port the shop set.
+    'http://localhost:*',
+    'http://127.0.0.1:*',
+  ],
   'img-src': [
     'blob:', // Authenticated Cash Book receipt previews.
     "'self'",
