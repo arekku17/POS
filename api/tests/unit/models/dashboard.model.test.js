@@ -954,16 +954,19 @@ describe('DashboardModel — getSalesChartModel()', () => {
     expect(r.data.points[13].amount).toBe(80);
     expect(r.data.points[14]).toEqual({ key: '14:00', amount: 0, count: 0 });
     expect(r.data.points[15].amount).toBeNull();
+    expect(r.data.hourly_avg).toBeNull();
     const pipeline = col.aggregate.mock.calls[0][0];
     expect(JSON.stringify(pipeline)).toContain('"$hour"');
     expect(JSON.stringify(pipeline)).toContain('America/Mexico_City');
   });
 
-  test('week and longer: one point per day up to today, gaps filled with 0', async () => {
+  test('several days: one point per day, gaps 0, plus the average for each hour', async () => {
     dm.timeZone = 'America/Mexico_City';
-    const col = makeCollection({
-      aggregate: makeAggregateMock([{ _id: '2026-12-15', amount: 300, count: 4 }]),
-    });
+    const aggregate = jest
+      .fn()
+      .mockReturnValueOnce(makeCursor([{ _id: '2026-12-15', amount: 300, count: 4 }]))
+      .mockReturnValueOnce(makeCursor([{ _id: 10, amount: 250, count: 3 }]));
+    const col = makeCollection({ aggregate });
     jest.spyOn(dm, 'getCollection').mockResolvedValue(col);
     const now = new Date('2026-12-17T20:30:00Z');
     const r = await dm.getSalesChartModel(
@@ -980,7 +983,31 @@ describe('DashboardModel — getSalesChartModel()', () => {
     ]);
     expect(r.data.points[2]).toEqual({ key: '2026-12-15', amount: 300, count: 4 });
     expect(r.data.points[0].amount).toBe(0);
-    expect(JSON.stringify(col.aggregate.mock.calls[0][0])).toContain('%Y-%m-%d');
+    expect(r.data.hourly_avg.days).toBe(5);
+    expect(r.data.hourly_avg.points).toHaveLength(24);
+    expect(r.data.hourly_avg.points[10]).toEqual({ key: '10:00', amount: 50, count: 0.6 });
+    expect(r.data.hourly_avg.points[11].amount).toBe(0);
+    expect(JSON.stringify(aggregate.mock.calls[0][0])).toContain('%Y-%m-%d');
+    expect(JSON.stringify(aggregate.mock.calls[1][0])).toContain('"$hour"');
+  });
+
+  test('a custom single past day is hourly with every hour filled', async () => {
+    dm.timeZone = 'America/Mexico_City';
+    const col = makeCollection({ aggregate: makeAggregateMock([{ _id: 22, amount: 40, count: 1 }]) });
+    jest.spyOn(dm, 'getCollection').mockResolvedValue(col);
+    const now = new Date('2026-12-17T20:30:00Z');
+    const r = await dm.getSalesChartModel(
+      {
+        filter: 'custom',
+        starting_date: new Date('2026-12-10T06:00:00Z'),
+        ending_date: new Date('2026-12-11T05:59:59.999Z'),
+      },
+      now
+    );
+    expect(r.data.unit).toBe('hour');
+    expect(r.data.hourly_avg).toBeNull();
+    expect(r.data.points.every((p) => p.amount !== null)).toBe(true);
+    expect(r.data.points[22].amount).toBe(40);
   });
 
   test('returns status:false when the query fails', async () => {

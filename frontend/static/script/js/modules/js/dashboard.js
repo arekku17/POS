@@ -485,6 +485,9 @@ PosnicPro.dashboard = {
      * amount in the wrong currency.
      */
     periodLabel: function (filter) {
+        if (filter === 'custom' && PosnicPro.dashboard._customRange) {
+            return PosnicPro.dashboard.customRangeLabel(PosnicPro.dashboard._customRange);
+        }
         return { day: PosnicPro.i18n.t('lang_this_day', 'Today'), week: PosnicPro.i18n.t('lang_this_week', 'This Week'), month: PosnicPro.i18n.t('lang_this_month', 'This Month'), year: PosnicPro.i18n.t('lang_year', 'This Year') }[filter] || PosnicPro.i18n.t('lang_this_day', 'Today');
     },
 
@@ -508,7 +511,7 @@ PosnicPro.dashboard = {
         dues.css('height', hasData ? 'auto' : best.outerHeight() + 'px');
     },
 
-    KPI_IDS: '#kpi_sales,#kpi_purchase,#kpi_expenses,#kpi_tax,#kpi_upi,#kpi_cash',
+    KPI_IDS: '#kpi_sales,#kpi_avg_day,#kpi_purchase,#kpi_expenses,#kpi_tax,#kpi_upi,#kpi_cash',
 
     refreshOverview: function () {
         if (PosnicPro.dashboard._overviewLoading) return;
@@ -539,7 +542,12 @@ PosnicPro.dashboard = {
         $(PosnicPro.dashboard.KPI_IDS).text('…');
         $('#kpi_period_label').text('(' + PosnicPro.dashboard.periodLabel(filter) + ')');
 
-        PosnicPro.get({ url: 'dashboard/getOverview', data: { filter: filter } }, function (response) {
+        var query = { filter: filter };
+        if (filter === 'custom' && dashboard._customRange) {
+            query.from = dashboard._customRange.from;
+            query.to = dashboard._customRange.to;
+        }
+        PosnicPro.get({ url: 'dashboard/getOverview', data: query }, function (response) {
             if (!current()) { finish(false); return; }
             /* crash-hunt probe gate: skippable render */
             if (window.__posnicSkip === 'overview' || window.__posnicSkip === 'all') { finish(false); return; }
@@ -568,6 +576,12 @@ PosnicPro.dashboard = {
             PosnicPro.dashboard.renderBestSellers(d.topItems || []);
             PosnicPro.dashboard.renderProfit(d.profit, filter);
             PosnicPro.dashboard.renderSalesChart(d.salesChart);
+            // Average sales per day: the period's total sales over its days so
+            // far (today counts as one). A single day is its own total.
+            if (k) {
+                var chartDays = d.salesChart && d.salesChart.unit === 'day' && d.salesChart.points ? d.salesChart.points.length : 1;
+                $('#kpi_avg_day').html(m((Number(k.total_sales) || 0) / Math.max(1, chartDays)));
+            }
             finish(true);
             // Let the layout settle, then match the empty dues card to Best Sellers.
             setTimeout(function () { PosnicPro.dashboard.syncDuesHeight(); }, 60);
@@ -595,28 +609,100 @@ PosnicPro.dashboard = {
     },
 
     /*
-     * Sales line chart: by hour for Today, by day for every longer period.
-     * Drawn as plain SVG (no chart library): a smooth monotone curve, so the
-     * line never dips below zero between two points, with a soft fill under
-     * it in the theme's primary colour, and a crosshair + tooltip on hover or
-     * touch. Redrawn on resize from the last data it was given.
+     * "Personalizado": the operator picks a from and a to date (native date
+     * inputs, so a phone shows its own calendar). One day - or the same date
+     * twice - is that single day, charted by hour; several days are charted
+     * by day, with the average for each hour of the day beside it.
+     */
+    ymd: function (d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    },
+
+    customRangeLabel: function (range) {
+        var locale = document.documentElement.lang || undefined;
+        var fmt = function (key) {
+            var p = String(key).split('-');
+            var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+            try { return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return key; }
+        };
+        return range.from === range.to ? fmt(range.from) : fmt(range.from) + ' – ' + fmt(range.to);
+    },
+
+    toggleCustomPanel: function () {
+        var panel = $('#dashboard_custom_panel');
+        if (panel.is(':visible')) { panel.hide(); return; }
+        var today = PosnicPro.dashboard.ymd(new Date());
+        var r = PosnicPro.dashboard._customRange || { from: today, to: today };
+        $('#dashboard_custom_from').attr('max', today).val(r.from);
+        $('#dashboard_custom_to').attr('max', today).val(r.to);
+        $('#dashboard_custom_error').hide();
+        panel.show();
+    },
+
+    applyCustomRange: function () {
+        var from = $('#dashboard_custom_from').val();
+        var to = $('#dashboard_custom_to').val() || from;
+        if (!from) { from = to; }
+        if (!from) { $('#dashboard_custom_error').show(); return; }
+        if (to < from) { var t = from; from = to; to = t; }
+        PosnicPro.dashboard._customRange = { from: from, to: to };
+        $('#dashboard_custom_panel').hide();
+        $('#btnDashboardCountCustom .custom-range-text').text(PosnicPro.dashboard.customRangeLabel({ from: from, to: to }));
+        PosnicPro.dashboard.activeInActiveFilterButtons('custom', document.getElementById('btnDashboardCountCustom'));
+    },
+
+    /*
+     * The sales line charts: by hour for a single day, by day for a longer
+     * period - and then, beside it on the same row, the average sales for
+     * each hour of the day across those days.
      */
     renderSalesChart: function (chart) {
         var box = document.getElementById('dashboard_sales_chart');
         if (!box) { return; }
-        PosnicPro.dashboard._salesChart = chart || null;
-        var t = PosnicPro.i18n.t;
+        var dash = PosnicPro.dashboard, t = PosnicPro.i18n.t;
+        dash._salesChart = chart || null;
         var hourly = chart && chart.unit === 'hour';
+        var avg = chart && chart.hourly_avg;
         $('#sales_chart_title').text(hourly ? t('lang_sales_by_hour', 'Sales by hour') : t('lang_sales_by_day', 'Sales by day'));
-        var points = (chart && chart.points) || [];
-        var shown = points.filter(function (p) { return p.amount !== null && p.amount !== undefined; });
+        var shown = ((chart && chart.points) || []).filter(function (p) { return p.amount !== null && p.amount !== undefined; });
         var total = shown.reduce(function (a, p) { return a + (Number(p.amount) || 0); }, 0);
-        if (!chart || !points.length) {
+        $('#sales_chart_total').text(chart ? dash.money(total) : '');
+
+        var avgCol = $('#sales_chart_avg_col'), mainCol = $('#sales_chart_main_col');
+        if (avg && avg.points && avg.points.length) {
+            mainCol.removeClass('col-lg-12').addClass('col-lg-7');
+            avgCol.show();
+            $('#sales_avg_title').text(t('lang_sales_avg_by_hour', 'Average sales by hour'));
+            $('#sales_avg_days').text(avg.days + ' ' + t('lang_days_word', 'days'));
+        } else {
+            avgCol.hide();
+            mainCol.removeClass('col-lg-7').addClass('col-lg-12');
+        }
+        dash.drawLineChart(box, chart && chart.points, { hourly: hourly, id: 'main' });
+        if (avg && avg.points && avg.points.length) {
+            dash.drawLineChart(document.getElementById('dashboard_sales_avg_chart'), avg.points, { hourly: true, id: 'avg', average: true });
+        }
+    },
+
+    /*
+     * One line chart as plain SVG (no chart library): a smooth monotone curve,
+     * so the line never dips below zero between two points, with a soft fill
+     * under it in the theme's primary colour, and a crosshair + tooltip on
+     * hover or touch.
+     */
+    drawLineChart: function (box, points, opts) {
+        if (!box) { return; }
+        var dash = PosnicPro.dashboard, t = PosnicPro.i18n.t;
+        opts = opts || {};
+        points = points || [];
+        var hourly = !!opts.hourly;
+        if (!points.length) {
             box.innerHTML = '<div class="text-center text-muted" style="padding:40px 0;">' + $('<div>').text(t('lang_no_sales_in_this_period', 'No sales in this period')).html() + '</div>';
             return;
         }
+        var shown = points.filter(function (p) { return p.amount !== null && p.amount !== undefined; });
 
-        var W = Math.max(box.clientWidth || 0, 280), H = 230;
+        var W = Math.max(box.clientWidth || 0, 260), H = 230;
         var m = { top: 14, right: 14, bottom: 26, left: 56 };
         var iw = W - m.left - m.right, ih = H - m.top - m.bottom;
         var n = points.length;
@@ -633,8 +719,8 @@ PosnicPro.dashboard = {
         var y = function (v) { return m.top + ih - ih * (v / niceMax); };
         var cur = PosnicPro.local.get('currencySign') || '';
         var compact = function (v) {
-            var s = v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v % 1e3 ? 1 : 0) + 'k' : String(Math.round(v));
-            return (cur ? cur : '') + s.replace('.0', '');
+            var s = v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'k' : String(Math.round(v * 10) / 10);
+            return cur + s.replace('.0', '');
         };
         var locale = document.documentElement.lang || undefined;
         var dayLabel = function (key, long) {
@@ -645,6 +731,7 @@ PosnicPro.dashboard = {
             } catch (e) { return key; }
         };
         var label = function (p, long) { return hourly ? p.key : dayLabel(p.key, long); };
+        var esc = function (v) { return $('<div>').text(v).html(); };
 
         // Monotone cubic (Fritsch-Carlson) through the drawn points.
         var pts = [];
@@ -666,22 +753,22 @@ PosnicPro.dashboard = {
         var line = path(pts);
         var base = (m.top + ih).toFixed(1);
         var area = pts.length > 1 ? line + 'L' + pts[pts.length - 1][0].toFixed(1) + ',' + base + 'L' + pts[0][0].toFixed(1) + ',' + base + 'Z' : '';
+        var gid = 'salesChartFill_' + (opts.id || 'main');
 
-        var svg = '<svg class="sales-chart-svg text-primary" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
-            $('<div>').text($('#sales_chart_title').text() + ': ' + PosnicPro.dashboard.money(total)).html() + '">';
-        svg += '<defs><linearGradient id="salesChartFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.28"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.02"/></linearGradient></defs>';
+        var svg = '<svg class="sales-chart-svg text-primary" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+        svg += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.28"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.02"/></linearGradient></defs>';
         for (var g = 0; g <= 4; g++) {
             var gv = niceMax * g / 4, gy = y(gv).toFixed(1);
             svg += '<line x1="' + m.left + '" x2="' + (W - m.right) + '" y1="' + gy + '" y2="' + gy + '" stroke="#e6e9ef" stroke-width="1"' + (g ? ' stroke-dasharray="3 4"' : '') + '/>';
-            svg += '<text x="' + (m.left - 8) + '" y="' + gy + '" dy="0.32em" text-anchor="end" font-size="11" fill="#8a94a6">' + $('<div>').text(compact(gv)).html() + '</text>';
+            svg += '<text x="' + (m.left - 8) + '" y="' + gy + '" dy="0.32em" text-anchor="end" font-size="11" fill="#8a94a6">' + esc(compact(gv)) + '</text>';
         }
-        // About 8 x-axis labels at most, never overlapping.
-        var every = hourly ? (iw < 420 ? 6 : 3) : Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
+        // Few enough x-axis labels that they never overlap.
+        var every = hourly ? (iw < 300 ? 6 : iw < 420 ? 4 : 3) : Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
         points.forEach(function (p, i) {
             if (i % every !== 0 && !(n <= 7)) { return; }
-            svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8a94a6">' + $('<div>').text(label(p)).html() + '</text>';
+            svg += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8a94a6">' + esc(label(p)) + '</text>';
         });
-        if (area) { svg += '<path d="' + area + '" fill="url(#salesChartFill)" stroke="none"/>'; }
+        if (area) { svg += '<path d="' + area + '" fill="url(#' + gid + ')" stroke="none"/>'; }
         svg += '<path d="' + line + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
         if (pts.length === 1 || n <= 7) {
             pts.forEach(function (q) { svg += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3.5" fill="currentColor" stroke="#fff" stroke-width="2"/>'; });
@@ -690,10 +777,10 @@ PosnicPro.dashboard = {
         svg += '<rect class="sales-chart-hit" x="' + m.left + '" y="' + m.top + '" width="' + iw + '" height="' + ih + '" fill="transparent"/>';
         svg += '</svg><div class="sales-chart-tip" style="display:none;"></div>';
         box.innerHTML = svg;
-        $('#sales_chart_total').text(PosnicPro.dashboard.money(total));
 
         var $box = $(box), hover = $box.find('.sales-chart-hover'), tip = $box.find('.sales-chart-tip');
         var sales = t('lang_rgrp_sales', 'Sales').toLowerCase();
+        var avgWord = t('lang_average_word', 'Average');
         var show = function (clientX) {
             var rect = box.getBoundingClientRect();
             var px = clientX - rect.left;
@@ -703,7 +790,8 @@ PosnicPro.dashboard = {
             var p = points[best[2]];
             hover.show().find('.sc-cross').attr({ x1: best[0], x2: best[0] });
             hover.find('.sc-dot').attr({ cx: best[0], cy: best[1] });
-            tip.html('<div class="sct-label">' + $('<div>').text(label(p, true)).html() + '</div><div class="sct-value">' + PosnicPro.dashboard.money(p.amount) + '</div><div class="sct-count">' + (p.count || 0) + ' ' + $('<div>').text(sales).html() + '</div>').show();
+            var head = opts.average ? avgWord + ' · ' + label(p, true) : label(p, true);
+            tip.html('<div class="sct-label">' + esc(head) + '</div><div class="sct-value">' + dash.money(p.amount) + '</div><div class="sct-count">' + (p.count || 0) + ' ' + esc(sales) + '</div>').show();
             var tw = tip.outerWidth(), left = best[0] + 12;
             if (left + tw > W) { left = best[0] - tw - 12; }
             tip.css({ left: Math.max(0, left) + 'px', top: Math.max(0, best[1] - 30) + 'px' });
@@ -756,7 +844,8 @@ PosnicPro.dashboard = {
     },
 
     activeInActiveFilterButtons: function (filter, obj) {
-        var arrBtns = ['btnDashboardCountYear', 'btnDashboardCountMonth', 'btnDashboardCountWeek', 'btnDashboardCountDay'];
+        var arrBtns = ['btnDashboardCountYear', 'btnDashboardCountMonth', 'btnDashboardCountWeek', 'btnDashboardCountDay', 'btnDashboardCountCustom'];
+        if (filter !== 'custom') { $('#dashboard_custom_panel').hide(); }
 
         for (var i = 0; i < arrBtns.length; i++)
         {

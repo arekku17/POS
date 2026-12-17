@@ -8150,3 +8150,16 @@ dialog.lf-options-panel header button[aria-label="Close"] {
 .dashboard-sales-chart .sct-label::first-letter { text-transform: uppercase; }
 .dashboard-sales-chart .sct-value { font-weight: 700; font-size: 14px; color: #2c3542; }
 .dashboard-sales-chart .sct-count { color: #8a94a6; }
+
+/* Dashboard "Personalizado" period: from/to dates under the period buttons. */
+.dashboard-period-controls { position: relative; }
+.dashboard-custom-panel {
+    position: absolute; right: 0; top: 100%; z-index: 20; margin-top: 6px;
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 300px; max-width: 92vw;
+    background: #fff; border: 1px solid #e6e9ef; border-radius: 8px; padding: 10px 12px;
+    box-shadow: 0 6px 18px rgba(20, 30, 50, .14);
+}
+.dashboard-custom-panel label { flex: 1 1 110px; margin: 0; font-size: 12px; color: #8a94a6; }
+.dashboard-custom-panel input { margin-top: 2px; }
+@media (max-width: 991.98px) { .sales-avg-col { margin-top: 18px; } }
+@media (min-width: 992px) { .sales-avg-col { border-left: 1px solid #eef0f3; } }

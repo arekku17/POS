@@ -112,4 +112,41 @@ function branchZone(branch) {
   return countryZones[country] || zone;
 }
 
-module.exports = { FALLBACK_ZONE, validZone, branchZone, wallClock, startOfDay, periodRange };
+/*
+ * A custom period picked on the dashboard: whole days from `from` to `to`
+ * (YYYY-MM-DD, the shop's calendar), both included. One date alone, or the
+ * same date twice, is that single day. Reversed dates are swapped. Returns
+ * null when a date is missing or not a real date.
+ */
+function customRange(from, to, zone) {
+  const tz = validZone(zone) || FALLBACK_ZONE;
+  const parse = (v) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]) - 1;
+    const d = Number(m[3]);
+    const check = new Date(Date.UTC(y, mo, d));
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo || check.getUTCDate() !== d) {
+      return null;
+    }
+    return { y, mo, d, t: check.getTime() };
+  };
+  let a = parse(from);
+  let b = parse(to) || a;
+  if (!a) return null;
+  if (b.t < a.t) [a, b] = [b, a];
+  const start = startOfDay(a.y, a.mo, a.d, tz);
+  const next = startOfDay(b.y, b.mo, b.d + 1, tz);
+  return { start_date: start, end_date: new Date(next.getTime() - 1) };
+}
+
+module.exports = {
+  FALLBACK_ZONE,
+  validZone,
+  branchZone,
+  wallClock,
+  startOfDay,
+  periodRange,
+  customRange,
+};

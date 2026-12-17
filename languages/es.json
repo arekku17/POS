@@ -5493,5 +5493,14 @@
   "lang_sl_logo_failed": "No se pudo leer el logo. Súbelo desde este equipo.",
   "lang_sl_logo_no_branch": "Esta sucursal no tiene logo. Sube uno desde este equipo.",
   "lang_sales_by_hour": "Ventas por hora",
-  "lang_sales_by_day": "Ventas por día"
+  "lang_sales_by_day": "Ventas por día",
+  "lang_sales_avg_by_hour": "Promedio de ventas por hora",
+  "lang_days_word": "días",
+  "lang_average_word": "Promedio",
+  "lang_dash_from": "Desde",
+  "lang_dash_to": "Hasta",
+  "lang_dash_apply": "Aplicar",
+  "lang_dash_pick_date": "Elige una fecha",
+  "lang_dash_custom_hint": "Para un solo día, elige la misma fecha en las dos.",
+  "lang_avg_sale_per_day": "Venta promedio por día"
 }

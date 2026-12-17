@@ -5304,5 +5304,14 @@
   "lang_sl_logo_failed": "The logo could not be read. Upload it from this computer.",
   "lang_sl_logo_no_branch": "This branch has no logo. Upload one from this computer.",
   "lang_sales_by_hour": "Sales by hour",
-  "lang_sales_by_day": "Sales by day"
+  "lang_sales_by_day": "Sales by day",
+  "lang_sales_avg_by_hour": "Average sales by hour",
+  "lang_days_word": "days",
+  "lang_average_word": "Average",
+  "lang_dash_from": "From",
+  "lang_dash_to": "To",
+  "lang_dash_apply": "Apply",
+  "lang_dash_pick_date": "Pick a date",
+  "lang_dash_custom_hint": "For a single day, choose the same date in both.",
+  "lang_avg_sale_per_day": "Average sales per day"
 }

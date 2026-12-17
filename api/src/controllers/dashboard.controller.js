@@ -177,9 +177,14 @@ class DashboardController extends BaseController {
 
       await this.ensureContext(req);
 
-      const { filter = 'month' } = req.query;
+      let { filter = 'month' } = req.query;
       const timeZone = await this.shopTimeZone(req);
-      const originalDateRange = this.getDatesBasedOnFilter(filter, timeZone);
+      // "Personalizado": whole days from..to on the shop's calendar. A bad or
+      // missing date falls back to today rather than failing the screen.
+      const custom =
+        filter === 'custom' ? zonedDay.customRange(req.query.from, req.query.to, timeZone) : null;
+      if (filter === 'custom' && !custom) filter = 'day';
+      const originalDateRange = custom || this.getDatesBasedOnFilter(filter, timeZone);
       const filteredDateRange = await sessionFilterUtil.applySessionFilter(req, originalDateRange);
 
       const result = await req.dashboardModel.getOverviewModel(

@@ -74,6 +74,16 @@
                                         <button type="button" class="btn btn-light" id="btnDashboardCountWeek" onclick="PosnicPro.dashboard.activeInActiveFilterButtons('week', this)"><lang class="lang_this_week">This Week </lang></button>
                                         <button type="button" class="btn btn-light" id="btnDashboardCountMonth" onclick="PosnicPro.dashboard.activeInActiveFilterButtons('month', this)"><lang class="lang_this_month">This Month </lang></button>
                                         <button type="button" class="btn btn-light" id="btnDashboardCountYear" onclick="PosnicPro.dashboard.activeInActiveFilterButtons('year', this)"> <lang class="lang_year">This Year </lang></button>
+                                        <button type="button" class="btn btn-light" id="btnDashboardCountCustom" onclick="PosnicPro.dashboard.toggleCustomPanel()"><i class="feather icon-calendar mr-1" aria-hidden="true"></i><span class="custom-range-text"><lang class="lang_custom_2">Custom</lang></span></button>
+                                    </div>
+                                    <!-- Personalizado: a from/to date pair. One day (or the same
+                                         date twice) is charted by hour, several days by day. -->
+                                    <div id="dashboard_custom_panel" class="dashboard-custom-panel" style="display:none;">
+                                        <label><lang class="lang_dash_from">From</lang><input type="date" id="dashboard_custom_from" class="form-control form-control-sm"></label>
+                                        <label><lang class="lang_dash_to">To</lang><input type="date" id="dashboard_custom_to" class="form-control form-control-sm"></label>
+                                        <button type="button" class="btn btn-primary btn-sm" onclick="PosnicPro.dashboard.applyCustomRange()"><lang class="lang_dash_apply">Apply</lang></button>
+                                        <small class="text-danger w-100" id="dashboard_custom_error" style="display:none;"><lang class="lang_dash_pick_date">Pick a date</lang></small>
+                                        <small class="text-muted d-block w-100"><lang class="lang_dash_custom_hint">For a single day, choose the same date in both.</lang></small>
                                     </div>
                                     <small id="dashboard_refresh_status" class="d-block text-muted mt-1" role="status" aria-live="polite"></small>
                                 </div>
@@ -117,6 +127,7 @@
                             </div>
                             <div class="row text-center">
                                 <div class="col-6 col-md-4 col-lg mb-2"><div class="text-muted" style="font-size:12.5px;"><lang class="lang_noreturnds">Total Sales</lang></div><h4 class="mb-0" id="kpi_sales"><lang class="lang_text_2">&mdash;</lang></h4></div>
+                                <div class="col-6 col-md-4 col-lg mb-2"><div class="text-muted" style="font-size:12.5px;"><lang class="lang_avg_sale_per_day">Average sales per day</lang></div><h4 class="mb-0" id="kpi_avg_day"><lang class="lang_text_2">&mdash;</lang></h4></div>
                                 <div class="col-6 col-md-4 col-lg mb-2"><div class="text-muted" style="font-size:12.5px;"><lang class="lang_total_purchase">Total Purchase</lang></div><h4 class="mb-0" id="kpi_purchase"><lang class="lang_text_2">&mdash;</lang></h4></div>
                                 <div class="col-6 col-md-4 col-lg mb-2"><div class="text-muted" style="font-size:12.5px;"><lang class="lang_total_expenses">Total Expenses</lang></div><h4 class="mb-0" id="kpi_expenses"><lang class="lang_text_2">&mdash;</lang></h4></div>
                                 <div class="col-6 col-md-4 col-lg mb-2"><div class="text-muted" style="font-size:12.5px;"><lang class="lang_total_tax">Total Tax</lang></div><h4 class="mb-0" id="kpi_tax"><lang class="lang_text_2">&mdash;</lang></h4></div>
@@ -135,11 +146,23 @@
                 <div class="col-lg-12">
                     <div class="card m-b-30">
                         <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h5 class="mb-0 text-secondary"><i class="feather icon-activity mr-1"></i> <span id="sales_chart_title"><lang class="lang_sales_by_hour">Sales by hour</lang></span></h5>
-                                <span class="text-muted f-w-6" id="sales_chart_total"></span>
+                            <div class="row">
+                                <div class="col-12 col-lg-12" id="sales_chart_main_col">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="mb-0 text-secondary"><i class="feather icon-activity mr-1"></i> <span id="sales_chart_title"><lang class="lang_sales_by_hour">Sales by hour</lang></span></h5>
+                                        <span class="text-muted f-w-6" id="sales_chart_total"></span>
+                                    </div>
+                                    <div id="dashboard_sales_chart" class="dashboard-sales-chart"><div class="text-center text-muted" style="padding:40px 0;">&hellip;</div></div>
+                                </div>
+                                <!-- Several days: the average for each hour of the day, beside the daily chart. -->
+                                <div class="col-12 col-lg-5 sales-avg-col" id="sales_chart_avg_col" style="display:none;">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="mb-0 text-secondary"><i class="feather icon-clock mr-1"></i> <span id="sales_avg_title"><lang class="lang_sales_avg_by_hour">Average sales by hour</lang></span></h5>
+                                        <span class="text-muted" id="sales_avg_days" style="font-size:12px;"></span>
+                                    </div>
+                                    <div id="dashboard_sales_avg_chart" class="dashboard-sales-chart"></div>
+                                </div>
                             </div>
-                            <div id="dashboard_sales_chart" class="dashboard-sales-chart"><div class="text-center text-muted" style="padding:40px 0;">&hellip;</div></div>
                         </div>
                     </div>
                 </div>

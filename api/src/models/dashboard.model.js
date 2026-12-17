@@ -827,74 +827,101 @@ class DashboardModel extends BaseModel {
   }
 
   /*
-   * Sales over the chosen period for the dashboard's line chart, on the
-   * shop's clock. Today is split by hour (00-23; hours still to come are null
-   * so the line stops at the current hour); every longer period is split by
-   * day, with days that had no sale shown as 0 rather than skipped. Amounts
-   * use the same sale total and reportable-sales rule as the Total Sales KPI,
-   * so the chart and the headline figure always agree.
+   * Sales over the chosen period for the dashboard's line charts, on the
+   * shop's clock. A single day (Today, or a custom period of one day) is split
+   * by hour (00-23; on today, hours still to come are null so the line stops
+   * at the current hour). A period of several days is split by day, with days
+   * that had no sale shown as 0 rather than skipped, and also comes with
+   * hourly_avg: the average sales for each hour of the day across those days.
+   * Amounts use the same sale total and reportable-sales rule as the Total
+   * Sales KPI, so the charts and the headline figure always agree.
    */
   async getSalesChartModel(data, now = new Date()) {
     try {
       const tz = zonedDay.validZone(this.timeZone) || zonedDay.FALLBACK_ZONE;
-      const filter = (data && data.filter) || 'day';
-      const hourly = filter === 'day' || filter === 'today';
       const from = new Date(BaseModel.startingDate(data.starting_date, tz) || 0);
       const to = new Date(BaseModel.endingDate(data.ending_date, tz) || now.getTime());
+      const lastInstant = to < now ? to : now;
+      const first = zonedDay.wallClock(from, tz);
+      const last = zonedDay.wallClock(lastInstant < from ? from : lastInstant, tz);
+      const startDay = Date.UTC(first.year, first.month, first.day);
+      const endDay = Date.UTC(last.year, last.month, last.day);
+      const singleDay = startDay === endDay;
       const match = this.getContextMatch({
         date: { $gte: from, $lte: to },
         ...reportableSales(),
       });
-      const bucket = hourly
-        ? { $hour: { date: '$date', timezone: tz } }
-        : { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: tz } };
       const sales = await this.getCollection('sales');
-      const rows = await sales
-        .aggregate([
-          { $match: match },
-          // One amount per sale, as the Total Sales KPI counts it.
-          {
-            $group: {
-              _id: { bucket, sales_id: '$sales_id', amount: reportSaleTotal() },
+      const grouped = (bucket) =>
+        sales
+          .aggregate([
+            { $match: match },
+            // One amount per sale, as the Total Sales KPI counts it.
+            {
+              $group: {
+                _id: { bucket, sales_id: '$sales_id', amount: reportSaleTotal() },
+              },
             },
-          },
-          { $group: { _id: '$_id.bucket', amount: { $sum: '$_id.amount' }, count: { $sum: 1 } } },
-        ])
-        .toArray();
-      const byKey = {};
-      rows.forEach((r) => {
-        byKey[String(r._id)] = r;
-      });
+            {
+              $group: { _id: '$_id.bucket', amount: { $sum: '$_id.amount' }, count: { $sum: 1 } },
+            },
+          ])
+          .toArray()
+          .then((rows) => {
+            const byKey = {};
+            rows.forEach((r) => {
+              byKey[String(r._id)] = r;
+            });
+            return byKey;
+          });
+      const hourBucket = { $hour: { date: '$date', timezone: tz } };
+      const dayBucket = { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: tz } };
+      const [byDay, byHour] = await Promise.all([
+        singleDay ? Promise.resolve(null) : grouped(dayBucket),
+        grouped(hourBucket),
+      ]);
       const round = (v) => Math.round((Number(v) || 0) * 100) / 100;
-      const points = [];
-      if (hourly) {
+      const hourKey = (h) => String(h).padStart(2, '0') + ':00';
+
+      if (singleDay) {
         const today = zonedDay.wallClock(now, tz);
-        const fromDay = zonedDay.wallClock(from, tz);
-        const isToday =
-          fromDay.year === today.year && fromDay.month === today.month && fromDay.day === today.day;
+        const isToday = endDay === Date.UTC(today.year, today.month, today.day);
         const lastHour = isToday ? today.hour : 23;
+        const points = [];
         for (let h = 0; h < 24; h++) {
-          const r = byKey[String(h)];
+          const r = byHour[String(h)];
           points.push({
-            key: String(h).padStart(2, '0') + ':00',
+            key: hourKey(h),
             amount: h > lastHour ? null : round(r && r.amount),
             count: h > lastHour ? null : (r && r.count) || 0,
           });
         }
-      } else {
-        const a = zonedDay.wallClock(from, tz);
-        const b = zonedDay.wallClock(to < now ? to : now, tz);
-        const start = Date.UTC(a.year, a.month, a.day);
-        const end = Date.UTC(b.year, b.month, b.day);
-        for (let t = start, i = 0; t <= end && i < 400; t += 86400000, i++) {
-          const key = new Date(t).toISOString().slice(0, 10);
-          const r = byKey[key];
-          points.push({ key, amount: round(r && r.amount), count: (r && r.count) || 0 });
-        }
+        return {
+          status: true,
+          data: { unit: 'hour', time_zone: tz, points, hourly_avg: null },
+          message: 'sales chart',
+        };
+      }
+
+      const points = [];
+      for (let t = startDay, i = 0; t <= endDay && i < 1500; t += 86400000, i++) {
+        const key = new Date(t).toISOString().slice(0, 10);
+        const r = byDay[key];
+        points.push({ key, amount: round(r && r.amount), count: (r && r.count) || 0 });
+      }
+      const days = points.length;
+      const avg = [];
+      for (let h = 0; h < 24; h++) {
+        const r = byHour[String(h)];
+        avg.push({
+          key: hourKey(h),
+          amount: round(((r && r.amount) || 0) / days),
+          count: Math.round((((r && r.count) || 0) / days) * 10) / 10,
+        });
       }
       return {
         status: true,
-        data: { unit: hourly ? 'hour' : 'day', time_zone: tz, points },
+        data: { unit: 'day', time_zone: tz, points, hourly_avg: { days, points: avg } },
         message: 'sales chart',
       };
     } catch (error) {
