@@ -551,17 +551,23 @@
         <div class="col-md-12 loader-table-cashRegister">
             <!-- The drawer: what should be in it, what is in it, money in and
                  out, and the close. Drawn by registers.js. Closing never prints. -->
-            <div class="register_details_data cash-desk" style="display:none;">
-                <div class="cash-desk-head">
-                    <div>
+            <div class="cash-desk-head">
+                <div>
+                    <div class="register_details_data" style="display:none;">
                         <h4 class="page-title mb-0" id="cash_desk_name"></h4>
                         <small class="text-muted"><lang class="lang_cash_open_since">Open since</lang> <span id="cash_desk_since"></span> · <span id="cash_desk_user"></span></small>
                     </div>
-                    <button type="button" class="btn btn-danger" id="cash_desk_close">
-                        <i class="feather icon-lock mr-2"></i><lang class="lang_cash_cut">Close out the register</lang>
-                    </button>
                 </div>
-
+                <div class="cash-desk-actions">
+                    <a href="#/sales/new" id="cash_desk_new_sale" data-module="sales" data-access="write" class="btn btn-primary"><i class="feather icon-shopping-cart mr-2"></i><lang class="lang_new_sale">New sale</lang></a>
+                    <div class="register_details_data" style="display:none;">
+                        <button type="button" class="btn btn-danger" id="cash_desk_close">
+                            <i class="feather icon-lock mr-2"></i><lang class="lang_cash_cut">Close out the register</lang>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="register_details_data cash-desk" style="display:none;">
                 <div class="cash-desk-totals">
                     <div class="cash-tile">
                         <span class="cash-tile-label"><lang class="lang_cash_should_be">Should be in the drawer</lang></span>

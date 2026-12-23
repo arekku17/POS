@@ -7870,6 +7870,8 @@ tr.s-doc-purchase-row:hover td { background: rgba(9, 105, 218, 0.05); }
 #sales_new .sale-header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 #sales_new .sale-header-actions:empty { display:none; }
 #sales_new .sale-header-actions .btn { min-height:44px; padding:8px 12px; margin:0; white-space:normal; }
+/* The search row sits 10px higher than its place, so a tall button would touch it. */
+@media(min-width:768px) { #sales_new .sale-header-actions #sale_go_register { min-height:34px; padding:5px 12px; margin-bottom:8px; } }
 #sales_new .sale-header-time { margin-inline-start:auto; }
 #billing_outlet_context:has(#billing_outlet_label:not(:empty)), #billing_outlet_context:has(#billing_outlet_charge:not(:empty)) { margin-bottom:8px; }
 @media(max-width:575px) { #sales_new .sale-header { gap:8px; } #sales_new .sale-header-main { gap:8px; } #sales_new .sale-header-actions { gap:6px; } }
@@ -8174,6 +8176,7 @@ dialog.lf-options-panel header button[aria-label="Close"] {
 /* The state tiles keep their own ink: it is paired with their own tint. */
 .cash-tile {--cash-ok:#146c37; --cash-short:#b42318; --cash-over:#8a5a00;}
 .cash-desk-head {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;}
+.cash-desk-actions {display:flex; flex-wrap:wrap; gap:12px;}
 .cash-desk-totals {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:24px;}
 .cash-tile {background:var(--theme-card-bg, #fff); border:1px solid var(--theme-border-color, #e5e8ef); border-radius:10px; padding:16px 20px; min-width:0;}
 .cash-tile-label {display:block; margin:0 0 4px; font-size:14px; color:var(--theme-text-muted, #5b6577);}
@@ -8219,5 +8222,6 @@ dialog.lf-options-panel header button[aria-label="Close"] {
     #cash_difference_tile {grid-column:1/-1;}
     .cash-tile {padding:12px 14px;}
     .cash-tile strong, .cash-tile-input {font-size:23px;}
+    .cash-desk-actions {width:100%; flex-direction:column; gap:8px;}
     .cash-desk-head .btn {width:100%;}
 }
