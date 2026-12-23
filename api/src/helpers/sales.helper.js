@@ -1076,7 +1076,7 @@ const formatSaleListEntry = (saleDoc) => {
     items_subtotal: amount(doc.items_subtotal ?? subtotal),
     tax: amount(doc.tax ?? 0),
     discount: amount(doc.discount ?? 0),
-    number_of_items: doc.number_of_items ?? (Array.isArray(doc.items) ? doc.items.length : 0),
+    number_of_items: require('./sale-pieces').salePieces(doc),
     string_date: stringDate,
     date: saleDate,
     created_date:

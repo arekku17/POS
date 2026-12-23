@@ -1130,7 +1130,6 @@ class SalesController extends BaseController {
         updated_desc: 'updated_date:desc,_id:desc',
         total_desc: 'sales_total:desc,_id:desc',
         total_asc: 'sales_total:asc,_id:desc',
-        items_desc: 'number_of_items:desc,_id:desc',
       };
       if (SALE_SORTS[req.query.sort]) {
         options.sortBy = SALE_SORTS[req.query.sort];
@@ -1155,7 +1154,11 @@ class SalesController extends BaseController {
       if (!filter.$and.length) delete filter.$and;
       const provenance = require('../helpers/sales-history-provenance')(req.query);
       if (provenance.length) filter.$and = [...(filter.$and || []), ...provenance];
-      const result = await salesService.listSales(filter, options, { SaleModel });
+      // Pieces are summed from the lines, not stored, so this order has its own query.
+      const result =
+        req.query.sort === 'items_desc'
+          ? await salesService.listSalesByPieces(filter, options, { SaleModel })
+          : await salesService.listSales(filter, options, { SaleModel });
 
       const docs = Array.isArray(result?.results) ? result.results : [];
       const entries = docs

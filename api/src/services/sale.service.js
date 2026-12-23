@@ -4667,6 +4667,8 @@ module.exports = {
     salesRepository.create(data, { SaleModel: getModel(SaleModel) }),
   listSales: async (filter, options, { SaleModel } = {}) =>
     salesRepository.paginate(filter, options, { SaleModel: getModel(SaleModel) }),
+  listSalesByPieces: async (filter, options, { SaleModel } = {}) =>
+    salesRepository.paginateByPieces(filter, options, { SaleModel: getModel(SaleModel) }),
   getLegacySaleDetails: async (id, { SaleModel } = {}) =>
     salesRepository.getLegacyDetails(id, { SaleModel: getModel(SaleModel) }),
   deleteSales: async (ids, { SaleModel, requireRecycleBackup } = {}) =>

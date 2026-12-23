@@ -2,19 +2,21 @@
 const Money = require('../utils/currency');
 const payments = require('../helpers/sale-payment-summary');
 const { remainingSaleTotal } = require('../helpers/reportable-sales');
+const { salePieces } = require('../helpers/sale-pieces');
 
 // Stream only summary fields: pagination must never limit the totals, and a
 // large All time selection must not materialize whole sale/item documents.
 async function historySummary(Model, filter) {
   const cursor = Model.find(filter)
     .select(
-      'sale_process status payment_status sales_total total items_total paid_amount partial_check partial_balance multi_payment captain_payments payment_mode currency currencyCode currency_code currencyDigits currency_digits currencySymbol currency_symbol'
+      'sale_process status payment_status sales_total total items_total paid_amount partial_check partial_balance multi_payment captain_payments payment_mode currency currencyCode currency_code currencyDigits currency_digits currencySymbol currency_symbol number_of_items items.item_quantity items.quantity'
     )
     .lean()
     .maxTimeMS(15000)
     .cursor({ batchSize: 500 });
   const groups = new Map();
   let count = 0,
+    pieces = 0,
     cancelled = 0;
   try {
     for await (const sale of cursor) {
@@ -34,6 +36,7 @@ async function historySummary(Model, filter) {
       )
         continue;
       count++;
+      pieces += salePieces(sale);
       const policy = Money.snapshot(sale);
       const key = JSON.stringify([
         policy.currencyCode || policy.currencySymbol,
@@ -61,6 +64,7 @@ async function historySummary(Model, filter) {
   }
   return {
     count,
+    pieces: Math.round(pieces * 1000) / 1000,
     cancelled,
     currencies: [...groups.values()].map((g) => ({
       currencyCode: g.currencyCode,

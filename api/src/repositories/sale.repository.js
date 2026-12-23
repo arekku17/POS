@@ -1,5 +1,6 @@
 const { recordedUserName } = require('../utils/recorded-user-name');
 const { reportableSales, reportSaleTotal } = require('../helpers/reportable-sales');
+const { salePieces } = require('../helpers/sale-pieces');
 const pricingAuthority = require('../services/pricing-authority');
 const Money = require('../utils/currency');
 const serviceLine = require('../utils/service-line');
@@ -296,6 +297,35 @@ class SalesRepository {
   async paginate(filter, options, { SaleModel } = {}) {
     const Model = this.getModel(SaleModel);
     return Model.paginate(filter, options);
+  }
+
+  /*
+   * "Most items first". The count shown is the sum of the line quantities,
+   * which is not a stored field, so the order is worked out from the
+   * quantities alone and only the requested page is loaded in full.
+   */
+  async paginateByPieces(filter, { page, limit }, { SaleModel } = {}) {
+    const Model = this.getModel(SaleModel);
+    const cursor = Model.find(filter)
+      .select('number_of_items items.item_quantity items.quantity')
+      .sort({ _id: -1 })
+      .lean()
+      .maxTimeMS(15000)
+      .cursor({ batchSize: 500 });
+    const ranked = [];
+    for await (const sale of cursor) ranked.push({ id: sale._id, pieces: salePieces(sale) });
+    // The sort is stable, so equal counts stay newest first.
+    ranked.sort((a, b) => b.pieces - a.pieces);
+    const ids = ranked.slice((page - 1) * limit, page * limit).map((row) => row.id);
+    const docs = await Model.find({ $and: [filter, { _id: { $in: ids } }] }).exec();
+    const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+    return {
+      results: ids.map((id) => byId.get(String(id))).filter(Boolean),
+      page,
+      limit,
+      totalPages: Math.ceil(ranked.length / limit),
+      totalResults: ranked.length,
+    };
   }
 
   async getLegacyDetails(id, { SaleModel, snapshot } = {}) {

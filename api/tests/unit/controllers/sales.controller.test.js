@@ -829,6 +829,21 @@ describe('SalesController', () => {
         expect.any(Object)
       );
     });
+    test('most items first is ordered by pieces and still paginated', async () => {
+      salesService.listSalesByPieces = jest
+        .fn()
+        .mockResolvedValue({ results: [{ _id: VALID_ID }], totalResults: 1, page: 2, limit: 5 });
+      await ctrl.getAll(
+        mockReq({ query: { sort: 'items_desc', page: '2', limit: '5' } }),
+        mockRes(),
+        mockNext()
+      );
+      expect(salesService.listSalesByPieces).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ page: 2, limit: 5 }),
+        expect.any(Object)
+      );
+    });
     test('staff and device filters narrow the existing scoped query', async () => {
       await ctrl.getAll(
         mockReq({

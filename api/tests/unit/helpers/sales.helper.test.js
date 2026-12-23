@@ -83,3 +83,13 @@ describe('parseSalesFilters date range', () => {
     expect([end.getHours(), end.getMinutes(), end.getSeconds()]).toEqual([23, 59, 59]);
   });
 });
+
+test('the sales list counts pieces, not lines', () => {
+  const { formatSaleListEntry } = require('../../../src/helpers/sales.helper');
+  const count = (doc) => formatSaleListEntry(doc).number_of_items;
+  expect(count({ number_of_items: 1, items: [{ item_quantity: 2 }] })).toBe(2);
+  expect(count({ number_of_items: 2, items: [{ item_quantity: '2' }, { quantity: 3 }] })).toBe(5);
+  expect(count({ items: [{ item_quantity: 0.1 }, { item_quantity: 0.2 }] })).toBe(0.3);
+  expect(count({ number_of_items: 0, items: [] })).toBe(0);
+  expect(count({ number_of_items: 4 })).toBe(4);
+});

@@ -96,7 +96,29 @@ test('only paid bills contribute totals and tenders, while currencies remain sep
   expect(value.currencies[1].total).toBe(10.125);
 });
 test('empty filter result has no stale totals', async () => {
-  expect(await summary(Model, {})).toEqual({ count: 0, cancelled: 0, currencies: [] });
+  expect(await summary(Model, {})).toEqual({
+    count: 0,
+    pieces: 0,
+    cancelled: 0,
+    currencies: [],
+  });
+});
+
+test('pieces add up the quantities of the same paid sales the headline counts', async () => {
+  await Model.insertMany([
+    // The till stores the number of lines, so two of one product read as 1.
+    { payment_status: 'Paid', number_of_items: 1, items: [{ item_quantity: 2 }] },
+    {
+      payment_status: 'Paid',
+      number_of_items: 2,
+      items: [{ item_quantity: '3' }, { quantity: 1 }],
+    },
+    { payment_status: 'Unpaid', number_of_items: 1, items: [{ item_quantity: 50 }] },
+    { payment_status: 'Cancelled', number_of_items: 1, items: [{ item_quantity: 70 }] },
+  ]);
+  const value = await summary(Model, {});
+  expect(value.count).toBe(2);
+  expect(value.pieces).toBe(6);
 });
 
 test('cancelled status overrides Paid and unknown or partial statuses never inflate paid sales', async () => {

@@ -855,6 +855,7 @@ PosnicPro.sales = {
             $('<span class="sales-history-stat">').append($('<span>').text(label), $('<strong>').text(value)).appendTo(host);
         };
         chip(t('lang_salecut_title', 'Sales'), summary.count);
+        if (summary.pieces != null) chip(t('lang_itemdetail_title', 'Items'), Number(summary.pieces).toLocaleString(undefined, { maximumFractionDigits: 3 }));
         (summary.currencies || []).forEach(function (group) {
             var money = function (amount) { return (group.currencyCode || group.currencySymbol || PosnicPro.local.get('currencySign') || '') + ' ' + Number(amount).toLocaleString(undefined, { minimumFractionDigits: group.currencyDigits, maximumFractionDigits: group.currencyDigits }); };
             chip(t('lang_total', 'Total'), money(group.total));
