@@ -310,6 +310,26 @@ const processSale = async (
       };
     };
 
+    // A new bill's products and customer do not depend on anything looked up
+    // before them, so they are read at the same time as the lookups below. A
+    // failed read surfaces where its result is used, not here.
+    const early = (read) => {
+      const pending = Promise.resolve().then(read);
+      pending.catch(() => {});
+      return pending;
+    };
+    const newBill = id === '' && Array.isArray(data.items);
+    const earlyProducts = newBill
+      ? early(() => {
+          const repository = new ItemRepository();
+          return Promise.all(data.items.map((item) => repository.findItemById(item.item_id)));
+        })
+      : null;
+    const earlyCustomer =
+      newBill && data.customer_id && data.create_customer_on_save !== true
+        ? early(() => new CustomerRepository().findById(data.customer_id))
+        : null;
+
     // A retry returns its committed result before current catalogue changes
     // can invalidate the original, already accepted request.
     if (!preview && id === '' && data.idempotencyKey) {
@@ -455,7 +475,7 @@ const processSale = async (
     if (customerPlan) data.customer_id = String(customerPlan.id);
     const pricingBranch = context.branchSettings || {};
     const pricingCustomer = data.customer_id
-      ? await customerRepository.findById(data.customer_id)
+      ? await (earlyCustomer || customerRepository.findById(data.customer_id))
       : null;
     const gstPlace = require('../helpers/gst-place');
     const supplierState = context.branchState || pricingBranch.state || '';
@@ -484,9 +504,8 @@ const processSale = async (
 
     // Read the products of the bill together: one database round trip, not one
     // per line. The loop below still judges the lines in order.
-    const lineProducts = await Promise.all(
-      items.map((item) => itemRepository.findItemById(item.item_id))
-    );
+    const lineProducts = await (earlyProducts ||
+      Promise.all(items.map((item) => itemRepository.findItemById(item.item_id))));
 
     // Iterate Items (Validation + Calc)
     for (const [lineIndex, item] of items.entries()) {
@@ -1535,6 +1554,21 @@ const processSale = async (
         .some((round) => round.items.some((item) => item.remaining > 0));
     }
 
+    // One read of the products serves the stock check and the reservation below,
+    // made beside the submission check. The reservation itself is atomic, so it
+    // never relies on this copy's stock.
+    const stockProducts = new Map();
+    const stockRead =
+      id === '' && !extensionStock
+        ? early(() =>
+            Promise.all(
+              [...new Set(items.map((item) => item.item_id))].map(async (itemId) => {
+                stockProducts.set(itemId, await itemRepository.findItemById(itemId));
+              })
+            )
+          )
+        : null;
+
     let submissionDb = null;
     if (id === '' && data.idempotencyKey) {
       submissionDb = await BaseModel.getDb();
@@ -1567,15 +1601,8 @@ const processSale = async (
     }
 
     // Inventory Verification BEFORE Insert (PHP lines 653-690)
-    // One read of the products serves this check and the reservation below. The
-    // reservation itself is atomic, so it never relies on this copy's stock.
-    const stockProducts = new Map();
     if (id === '' && !extensionStock) {
-      await Promise.all(
-        [...new Set(items.map((item) => item.item_id))].map(async (itemId) => {
-          stockProducts.set(itemId, await itemRepository.findItemById(itemId));
-        })
-      );
+      await stockRead;
       const insufficientItems = [];
       for (const item of items) {
         const doc = stockProducts.get(item.item_id);

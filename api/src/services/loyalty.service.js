@@ -216,7 +216,7 @@ class LoyaltyService {
     const db = await BaseModel.getDb();
     const custCol = db.collection('customers');
     // Independent reads, made together: the till waits for this before printing.
-    const [existing, cust] = await Promise.all([
+    const [existing, cust, branchConfig] = await Promise.all([
       saleId
         ? db.collection('loyalty_ledger').findOne({
             sale_id: oid(saleId),
@@ -225,12 +225,13 @@ class LoyaltyService {
           })
         : null,
       custCol.findOne({ _id: oid(customerId), license: BaseModel.license }),
+      config || (ctx.branchId ? this.getConfig(ctx.branchId) : null),
     ]);
     if (existing) {
       return { status: true, data: { points: 0, duplicate: true }, message: 'Already earned' };
     }
     if (!cust) return { status: false, message: 'Customer not found' };
-    const cfg = config || (await this.getConfig(ctx.branchId || cust.branch_id));
+    const cfg = branchConfig || (await this.getConfig(cust.branch_id));
     const lifetime = Number(cust.loyalty && cust.loyalty.pointsEarned) || 0;
     const { points } = LoyaltyService.computeEarn(amount, cfg, lifetime);
     if (points <= 0) return { status: true, data: { points: 0 }, message: 'No points earned' };

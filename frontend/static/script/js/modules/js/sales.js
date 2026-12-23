@@ -2226,7 +2226,8 @@ PosnicPro.sales = {
         $('#tendered_amount').val(saleNewTot.toFixed(2));
         $('#tendered_balance').text('0.00');
         $('#render_amount').html('');
-        PosnicPro.sales.renderTenderReceiptPreview();
+        // A 1 / 2 charge leaves this screen at once: no preview to load for it.
+        if (!(PosnicPro.sales.quickPay && PosnicPro.sales.quickPay._pending)) { PosnicPro.sales.renderTenderReceiptPreview(); }
         var currency = PosnicPro.local.get('currencySign');
         
         // Reset denomination counts
@@ -4654,7 +4655,8 @@ PosnicPro.sales.addSale = {
                         });
                     }
                     var askPrint = PosnicPro.askposnic && PosnicPro.askposnic.checkout && PosnicPro.askposnic.checkout.print === true;
-                    if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.takePrint()) { askPrint = true; }
+                    var quickTicket = !!(PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.takePrint());
+                    if (quickTicket) { askPrint = true; }
                     if (PosnicPro.askposnic) PosnicPro.askposnic.checkout = null;
                     $('#ask_checkout_payment').remove();
                     if (PosnicPro.sales.saleProcess !== 'KOT' && (PosnicPro.sales.parkedMenu.printEnabled(response.data.print) || askPrint)) {
@@ -4664,6 +4666,9 @@ PosnicPro.sales.addSale = {
                     if (response.data.mail === true && $('#sales_new_customer_email').val() !== "") {
                         PosnicPro.sales.addSale.sendSalesReceipt(response.data.sales_id);
                     }
+                    // Redrawing the screen for the next sale. A 1 / 2 charge
+                    // runs it once its ticket is on the way to the printer.
+                    var finishSale = function () {
                     var path = '#/sales/' + response.data.sales_id;
                     $('.printSalesReceipt')
                         .attr('href', path + '/print')
@@ -4690,6 +4695,9 @@ PosnicPro.sales.addSale = {
                             hasher.setHash('kot');
                         }
                     }
+                    };
+                    if (quickTicket && PosnicPro.sales.saleProcess !== 'KOT') { PosnicPro.sales.quickPay.afterTicket(finishSale); }
+                    else { finishSale(); }
                 } else {
                     loader.find(".loadingSpinner").remove();
                     if (PosnicPro.businessApproval && PosnicPro.businessApproval.failed({ responseJSON: response })) return;
@@ -12375,6 +12383,27 @@ PosnicPro.sales.quickPay = {
         }, function () { /* asked again on the charge */ });
         if (PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.warm) { PosnicPro.bluetoothPrinter.warm(); }
         if (PosnicPro.saleReceiptSpanish && PosnicPro.saleReceiptSpanish.warm) { PosnicPro.saleReceiptSpanish.warm(); }
+    },
+    TICKET_WAIT_MS: 1500,
+    /* Run `next` when the ticket has been handed to the printer. Drawing it and
+       redrawing the screen need the same thread, and the ticket goes first. The
+       sale is already saved; until `next` runs, no other charge can start. A
+       ticket that fails or stalls never holds the till past TICKET_WAIT_MS. */
+    afterTicket: function (next) {
+        var bt = PosnicPro.bluetoothPrinter, eolo = PosnicPro.eoloPrinter;
+        if (!(bt && bt.isConnected()) && !(eolo && eolo.enabled())) { next(); return; }
+        var done = false, timer = null;
+        var run = function () {
+            if (done) { return; }
+            done = true;
+            clearTimeout(timer);
+            if (PosnicPro.ticketSent === run) { PosnicPro.ticketSent = null; }
+            PosnicPro.sales.submissionInProgress = false;
+            next();
+        };
+        PosnicPro.sales.submissionInProgress = true;
+        PosnicPro.ticketSent = run;   // called by the printer modules
+        timer = setTimeout(run, PosnicPro.sales.quickPay.TICKET_WAIT_MS);
     },
     /* After the screen's own requests, and after a ticket on its way out. */
     warmSoon: function () {

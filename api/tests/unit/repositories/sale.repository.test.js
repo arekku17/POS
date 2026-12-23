@@ -594,7 +594,10 @@ describe('SalesRepository', () => {
           .fn()
           .mockResolvedValue([{ sales_id: 'SID000042' }, { sales_id: 'SID000007' }]),
       });
-      collections.counters.findOneAndUpdate.mockResolvedValue({ seq: 43 });
+      // No row yet: the first advance finds nothing, the one after the seed does.
+      collections.counters.findOneAndUpdate
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue({ seq: 43 });
       const r = await salesRepository.generateSalesIdForBranch(FAKE_BRANCH);
       expect(collections.counters.updateOne).toHaveBeenCalledWith(
         expect.objectContaining({ kind: 'sales_id' }),

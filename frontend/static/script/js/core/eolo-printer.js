@@ -175,13 +175,15 @@
         PosnicPro.ticketTimes = null;
         return bt.renderImage(html, paper()).then(function (dataUrl) {
             var drawn = Date.now();
-            return send([
+            var sent = send([
                 'InitializePrinter()',
                 'AlignCenter()',
                 { cmd: 'ImageBase64', args: [dataUrl.replace(/^data:image\/\w+;base64,/, '')] },
                 'NewLines(4)',
                 'PartialPaperCut()'
-            ]).then(function (body) {
+            ]);
+            if (PosnicPro.ticketSent) PosnicPro.ticketSent();
+            return sent.then(function (body) {
                 if (times && times.saved) note(times, drawn);
                 return body;
             });

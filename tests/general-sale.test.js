@@ -214,3 +214,29 @@ test('a 1 / 2 charge skips the payment-method request once the screen has fetche
     assert.equal(quick.methodsKnown(), false, 'opening the tender by hand still asks');
     dom.window.close();
 });
+
+test('the ticket goes out before the screen is redrawn, and a stuck one never holds the till', async () => {
+    const { dom, w, sales } = setup();
+    const quick = sales.quickPay;
+    let redrawn = 0;
+    const next = () => { redrawn += 1; };
+    quick.afterTicket(next);
+    assert.equal(redrawn, 1, 'no roll printer: nothing to wait for');
+
+    w.PosnicPro.eoloPrinter = { enabled: () => true };
+    quick.TICKET_WAIT_MS = 60;
+    quick.afterTicket(next);
+    assert.equal(redrawn, 1);
+    assert.equal(sales.submissionInProgress, true, 'no second charge while the first is finishing');
+    w.PosnicPro.ticketSent();
+    assert.equal(redrawn, 2);
+    assert.equal(sales.submissionInProgress, false);
+    await wait(100);
+    assert.equal(redrawn, 2, 'once per sale');
+
+    quick.afterTicket(next);
+    await wait(100);
+    assert.equal(redrawn, 3, 'the wait is capped');
+    assert.equal(sales.submissionInProgress, false);
+    dom.window.close();
+});

@@ -151,6 +151,50 @@
         return Promise.all(needs);
     }
 
+    /* The store's own images (logo, footer) kept in memory after the first
+       receipt, at most as wide as the print head needs: later receipts neither
+       ask the server for them nor decode the full-size file. Their addresses are
+       remembered so the first receipt of the day is quick too; every page load
+       reads them again, so a changed logo is picked up. */
+    var STORE_IMAGES = 'receipt_image_urls';
+    var IMAGE_MAX_PX = 1152;
+    var images = {};
+
+    function keepImage(img) {
+        var src = img.getAttribute('src');
+        if (!src || /^(data|blob):/i.test(src) || images[src] || !img.naturalWidth) return;
+        try {
+            var scale = Math.min(1, IMAGE_MAX_PX / img.naturalWidth);
+            var c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            var ctx = c.getContext('2d');
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            images[src] = c.toDataURL('image/png');
+            localStorage.setItem(STORE_IMAGES, JSON.stringify(Object.keys(images).slice(-4)));
+        } catch (_) { /* another origin, or no storage: loaded each time */ }
+    }
+
+    function warmImages() {
+        var urls = [];
+        try { urls = JSON.parse(localStorage.getItem(STORE_IMAGES)) || []; } catch (_) { /* nothing remembered */ }
+        if (!Array.isArray(urls)) return;
+        urls.forEach(function (src) {
+            if (typeof src !== 'string' || images[src]) return;
+            var img = new Image();
+            img.onload = function () { keepImage(img); };
+            img.setAttribute('src', src);
+        });
+    }
+
+    function withKeptImages(html) {
+        Object.keys(images).forEach(function (src) {
+            html = html.split('src="' + PosnicPro.escapeHtml(src) + '"').join('src="' + images[src] + '"');
+        });
+        return html;
+    }
+
     /* Render the receipt in an isolated, script-less frame so the page's own
        theme (dark mode, bootstrap) cannot leak into the printed image. */
     function renderToCanvas(html, format) {
@@ -159,7 +203,7 @@
             'html,body{margin:0;padding:0;background:#fff;color:#000;}' +
             'body{width:' + spec.contentMm + 'mm;}' +
             '.rd-document{max-width:none!important;width:' + spec.contentMm + 'mm!important;margin:0!important;}' +
-            '</style></head><body>' + html + '</body></html>';
+            '</style></head><body>' + withKeptImages(html) + '</body></html>';
         var frame = $('<iframe title="Receipt print" data-t-title="lang_receipt_print" sandbox="allow-same-origin">').css({
             position: 'fixed', left: '-10000px', top: 0, width: spec.contentMm + 'mm', height: '2000px', border: 0
         });
@@ -180,6 +224,7 @@
                     });
                 }).then(function (canvas) {
                     clearTimeout(timer);
+                    Array.from(win.document.images).forEach(keepImage);
                     resolve(canvas);
                 }).catch(function (error) {
                     clearTimeout(timer);
@@ -270,7 +315,11 @@
         var chosen = PAPER[format] ? format : paper();
         return loadLibraries()
             .then(function () { return renderToCanvas(html, chosen); })
-            .then(function (canvas) { return printer.print(encode(canvas, chosen)); })
+            .then(function (canvas) {
+                var sent = printer.print(encode(canvas, chosen));
+                if (PosnicPro.ticketSent) PosnicPro.ticketSent();
+                return sent;
+            })
             .finally(function () { busy = false; });
     }
 
@@ -297,6 +346,7 @@
     /* Fetch the drawing libraries before the first receipt needs them. */
     function warm() {
         var eolo = PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.enabled();
+        if (isConnected() || eolo) warmImages();
         if (isConnected()) loadLibraries().catch(function () { /* loaded on print */ });
         else if (eolo && !window.html2canvas) PosnicPro.lazy.load('html2canvas').catch(function () { /* loaded on print */ });
     }

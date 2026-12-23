@@ -476,6 +476,13 @@ class SalesRepository {
         doc.sale_no = doc.sales_id || doc.invoice_number || (doc._id ? doc._id.toString() : '');
       }
 
+      const findCustomer = async (customerId) =>
+        customersCollection.findOne({
+          _id: customerId,
+          ...(BaseModel.license ? { license: BaseModel.license } : {}),
+          ...(BaseModel.currentBranch ? { branch_id: BaseModel.currentBranch } : {}),
+        });
+      let customerRead = null;
       let branchDoc = null;
       let branchHasGstOn = false;
       const branchId = doc.branch_id || doc.branch || BaseModel.currentBranch || null;
@@ -488,6 +495,12 @@ class SalesRepository {
           normalizedBranchId = new mongoose.Types.ObjectId(String(branchId));
         }
 
+        // The customer is needed next and does not depend on the branch.
+        const customerRef = doc.customer_id || doc.customer;
+        if (customerRef && mongoose.Types.ObjectId.isValid(String(customerRef))) {
+          customerRead = findCustomer(new mongoose.Types.ObjectId(String(customerRef)));
+          customerRead.catch(() => {});
+        }
         branchDoc = await branchesCollection.findOne({
           _id: normalizedBranchId,
           ...(BaseModel.license ? { license: BaseModel.license } : {}),
@@ -618,13 +631,7 @@ class SalesRepository {
       }
 
       if (customerObjectId) {
-        const customerFilter = {
-          _id: customerObjectId,
-          ...(BaseModel.license ? { license: BaseModel.license } : {}),
-          ...(BaseModel.currentBranch ? { branch_id: BaseModel.currentBranch } : {}),
-        };
-
-        const customerData = await customersCollection.findOne(customerFilter);
+        const customerData = await (customerRead || findCustomer(customerObjectId));
 
         if (customerData) {
           doc.customer_name = doc.customer_name || customerData.name || '';
@@ -14061,6 +14068,9 @@ class SalesRepository {
           ? new mongoose.Types.ObjectId(String(branchIdRaw))
           : branchIdRaw;
 
+    // Read beside the rest: a till without a gateway code asks on every bill.
+    const deviceCode = this.deviceCode(numberingContext);
+    deviceCode.catch(() => {});
     const branchDoc = await branches.findOne({
       _id: branchId,
       ...(numberingContext
@@ -14096,15 +14106,19 @@ class SalesRepository {
 
     /* The branch's own licence first: see nextSalesNumberForBranch. The
        ambient one is a fallback for a branch this process cannot read. */
-    const n = await this.nextSalesNumberForBranch(
-      branchId,
-      (branchDoc && branchDoc.license) || BaseModel.license,
-      { reseed, period, numberingContext }
-    );
+    const [n] = await Promise.all([
+      this.nextSalesNumberForBranch(
+        branchId,
+        (branchDoc && branchDoc.license) || BaseModel.license,
+        { reseed, period, numberingContext }
+      ),
+      deviceCode,
+    ]);
     return this.buildDocNumber('S', branchId, n, {
       fallbackPrefix: prefix,
       period: period.label,
       numberingContext,
+      deviceCode: await deviceCode,
     });
   }
 
@@ -14253,6 +14267,52 @@ class SalesRepository {
      */
     const wantedPeriod = String((period && period.key) || '');
 
+    /*
+     * THE ROLL-OVER, IN ONE ATOMIC STEP.
+     *
+     * A read, a compare and a write would be three, and a year turns over at
+     * midnight in a restaurant that is still serving: two tills billing in
+     * that second would both read the old year, both reset to zero and both
+     * issue number one. One pipeline update is a single atomic operation on
+     * the document, so the second caller sees whatever the first left.
+     *
+     * Same period, or no period at all: add one, exactly as this did before.
+     * A different period: start again at one and stamp the new period on the
+     * row. `$ifNull` is what makes every counter written before this change
+     * read as "no period" rather than as a mismatch - otherwise the first
+     * bill on every shop in the estate would restart at one.
+     *
+     * Needs MongoDB 4.2 for pipeline updates; the product ships 7.0.
+     */
+    const advance = async () => {
+      const res = await counters.findOneAndUpdate(
+        key,
+        [
+          {
+            $set: {
+              seq: {
+                $cond: [
+                  { $eq: [{ $ifNull: ['$period_key', ''] }, wantedPeriod] },
+                  { $add: [{ $ifNull: ['$seq', 0] }, 1] },
+                  1,
+                ],
+              },
+              period_key: wantedPeriod,
+            },
+          },
+        ],
+        { returnDocument: 'after' }
+      );
+      return res && typeof res.seq === 'number' ? res : res && res.value;
+    };
+
+    /* Every bill but a branch's first finds its counter there, so it is simply
+       advanced: no read beforehand. No row, no number - the seed below. */
+    if (!reseed) {
+      const next = await advance();
+      if (next && typeof next.seq === 'number') return next.seq;
+    }
+
     const existing = await counters.findOne(key);
     if (!existing) {
       const seed = await this.maxIssuedSalesNumber(branchIdRaw, licenseRaw, {
@@ -14296,42 +14356,7 @@ class SalesRepository {
       }
     }
 
-    /*
-     * THE ROLL-OVER, IN ONE ATOMIC STEP.
-     *
-     * A read, a compare and a write would be three, and a year turns over at
-     * midnight in a restaurant that is still serving: two tills billing in
-     * that second would both read the old year, both reset to zero and both
-     * issue number one. One pipeline update is a single atomic operation on
-     * the document, so the second caller sees whatever the first left.
-     *
-     * Same period, or no period at all: add one, exactly as this did before.
-     * A different period: start again at one and stamp the new period on the
-     * row. `$ifNull` is what makes every counter written before this change
-     * read as "no period" rather than as a mismatch - otherwise the first
-     * bill on every shop in the estate would restart at one.
-     *
-     * Needs MongoDB 4.2 for pipeline updates; the product ships 7.0.
-     */
-    const res = await counters.findOneAndUpdate(
-      key,
-      [
-        {
-          $set: {
-            seq: {
-              $cond: [
-                { $eq: [{ $ifNull: ['$period_key', ''] }, wantedPeriod] },
-                { $add: [{ $ifNull: ['$seq', 0] }, 1] },
-                1,
-              ],
-            },
-            period_key: wantedPeriod,
-          },
-        },
-      ],
-      { returnDocument: 'after' }
-    );
-    const doc = res && typeof res.seq === 'number' ? res : res && res.value;
+    const doc = await advance();
     if (!doc || typeof doc.seq !== 'number') {
       throw new Error('could not allocate a sales number for this branch');
     }
@@ -14508,11 +14533,11 @@ class SalesRepository {
     typeLetter,
     branchId,
     n,
-    { isReturn = false, fallbackPrefix = 'S', period = '', numberingContext } = {}
+    { isReturn = false, fallbackPrefix = 'S', period = '', numberingContext, deviceCode: known } = {}
   ) {
     const [branchCode, deviceCode] = await Promise.all([
       this.branchCode(branchId, numberingContext),
-      this.deviceCode(numberingContext),
+      known !== undefined ? known : this.deviceCode(numberingContext),
     ]);
     if (branchCode && deviceCode) {
       const built = billNumber.compose({
