@@ -528,6 +528,8 @@
         }
         return dialog();
         function dialog() {
+        // Nothing more goes to a roll printer: let the sale screen move on.
+        if (PosnicPro.ticketSent) PosnicPro.ticketSent();
         var frame = $('<iframe title="Receipt print" data-t-title="lang_receipt_print" sandbox="allow-same-origin allow-modals">').css({ position: 'fixed', left: '-10000px', top: 0, width: contract.formats[format].width + 'mm', height: '1000px', border: 0 });
         return new Promise(function (resolve, reject) {
             var loadTimeout = setTimeout(function () { frame.remove(); reject(new Error(label('Print failed'))); }, 15000);

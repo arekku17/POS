@@ -4587,7 +4587,9 @@ PosnicPro.sales.addSale = {
             }
             // Printed right after the save: have the receipt come back with the
             // bill number. Added after the journal, which records the sale itself.
-            if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay._print) {
+            var quickCharge = !!(PosnicPro.sales.quickPay && PosnicPro.sales.quickPay._print);
+            if (quickCharge || (PosnicPro.sales.saleProcess !== 'KOT' && PosnicPro.sales.parkedMenu.printEnabled())) {
+                if (!quickCharge) { PosnicPro.ticketTimes = { key: Date.now() }; }   // Pay button: counted from Save
                 params.data = JSON.stringify(Object.assign(JSON.parse(params.data), { with_receipt: true }));
             }
             PosnicPro.post(params, function (response) {
@@ -4655,19 +4657,20 @@ PosnicPro.sales.addSale = {
                         });
                     }
                     var askPrint = PosnicPro.askposnic && PosnicPro.askposnic.checkout && PosnicPro.askposnic.checkout.print === true;
-                    var quickTicket = !!(PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.takePrint());
-                    if (quickTicket) { askPrint = true; }
+                    if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.takePrint()) { askPrint = true; }
                     if (PosnicPro.askposnic) PosnicPro.askposnic.checkout = null;
                     $('#ask_checkout_payment').remove();
-                    if (PosnicPro.sales.saleProcess !== 'KOT' && (PosnicPro.sales.parkedMenu.printEnabled(response.data.print) || askPrint)) {
+                    var printing = PosnicPro.sales.saleProcess !== 'KOT' && (PosnicPro.sales.parkedMenu.printEnabled(response.data.print) || askPrint);
+                    if (printing) {
+                        if (PosnicPro.ticketTimes) { PosnicPro.ticketTimes.saved = Date.now(); }
                         PosnicPro.sales.view.printSale(response.data.sales_id, 'sale', false, null, response.data.receipt);
                     }
                     if (isKotNewSale && PosnicPro.kotPrint) PosnicPro.kotPrint.afterSave(response.data.sales_id);
                     if (response.data.mail === true && $('#sales_new_customer_email').val() !== "") {
                         PosnicPro.sales.addSale.sendSalesReceipt(response.data.sales_id);
                     }
-                    // Redrawing the screen for the next sale. A 1 / 2 charge
-                    // runs it once its ticket is on the way to the printer.
+                    // Redrawing the screen for the next sale. When a ticket
+                    // prints, it runs once that is on its way to the printer.
                     var finishSale = function () {
                     var path = '#/sales/' + response.data.sales_id;
                     $('.printSalesReceipt')
@@ -4696,7 +4699,7 @@ PosnicPro.sales.addSale = {
                         }
                     }
                     };
-                    if (quickTicket && PosnicPro.sales.saleProcess !== 'KOT') { PosnicPro.sales.quickPay.afterTicket(finishSale); }
+                    if (printing && PosnicPro.sales.quickPay) { PosnicPro.sales.quickPay.afterTicket(finishSale); }
                     else { finishSale(); }
                 } else {
                     loader.find(".loadingSpinner").remove();
@@ -12415,7 +12418,6 @@ PosnicPro.sales.quickPay = {
         var self = PosnicPro.sales.quickPay;
         var p = self._print;
         self._print = false;
-        if (p && PosnicPro.ticketTimes) { PosnicPro.ticketTimes.saved = Date.now(); }
         return p;
     }
 };
