@@ -3853,6 +3853,9 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
 #sales_new .wsk-cp .price-text-color { margin-top: 0; padding: 0 8px 4px; font-size: 14px; color: #0969da; }
 #sales_new .wsk-cp .description-prod {
     padding: 6px 8px 2px;
+    /* the base rule fixes 50px, which left a gap under a one-line name */
+    height: auto;
+    min-height: 0;
     max-height: none;
     background: transparent;
     border-bottom: 0;
