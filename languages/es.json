@@ -5502,5 +5502,10 @@
   "lang_dash_apply": "Aplicar",
   "lang_dash_pick_date": "Elige una fecha",
   "lang_dash_custom_hint": "Para un solo día, elige la misma fecha en las dos.",
-  "lang_avg_sale_per_day": "Venta promedio por día"
+  "lang_avg_sale_per_day": "Venta promedio por día",
+  "lang_size_optional": "Talla (opcional)",
+  "lang_general_sale_failed": "No se pudo agregar el producto. Inténtalo de nuevo.",
+  "lang_quick_pay_loading": "Un producto sigue cargando. Revisa la venta y vuelve a cobrar.",
+  "lang_charge_cash": "Cobrar en efectivo",
+  "lang_charge_card": "Cobrar con tarjeta"
 }

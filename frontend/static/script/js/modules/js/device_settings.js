@@ -10,13 +10,13 @@ PosnicPro.device_setup = {
     },
     autoFocus: function () {
         var branchid = PosnicPro.local.get('branch_id_set');
-        db.saleAutoFocus.put({id: '1', branch_id: branchid, addSale: $("#toggleSwitchAddSale").is(":checked"), editSale: $('#toggleSwitchEditSale').is(":checked"), holdSale: $('#toggleSwitchHoldSale').is(":checked")});
+        db.saleAutoFocus.put({id: '1', branch_id: branchid, focusNewSale: $("#toggleSwitchAddSale").is(":checked"), editSale: $('#toggleSwitchEditSale').is(":checked"), holdSale: $('#toggleSwitchHoldSale').is(":checked")});
         db.recevingAutoFocus.put({id: '1', branch_id: branchid, addReceiving: $("#toggleSwitchReceivingAdd").is(":checked"), editReceiving: $('#toggleSwitchReceivingEdit').is(":checked")});
     },
     setToggleStatesFromIndexedDB: function () {
         db.saleAutoFocus.get('1', function (result) {
             if (result) {
-                $("#toggleSwitchAddSale").prop("checked", result.addSale);
+                $("#toggleSwitchAddSale").prop("checked", result.focusNewSale === true);
                 $("#toggleSwitchEditSale").prop("checked", result.editSale);
                 $("#toggleSwitchHoldSale").prop("checked", result.holdSale);
             }
@@ -50,7 +50,7 @@ $('#device_edit_reset').click(function () {
     var branchid = PosnicPro.local.get('branch_id_set');
     PosnicPro.device_setup.setToggleStatesFromIndexedDB();
 
-    db.saleAutoFocus.put({id: '1', branch_id: branchid, addSale: true, editSale: true, holdSale: true});
+    db.saleAutoFocus.put({id: '1', branch_id: branchid, focusNewSale: false, editSale: true, holdSale: true});
     db.recevingAutoFocus.put({id: '1', branch_id: branchid, addReceiving: true, editReceiving: true});
     PosnicPro.alert('Success', 'Device AutoFocus Reset Successfully..');
         }

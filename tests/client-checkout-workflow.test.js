@@ -54,15 +54,21 @@ for (const accept of [true, false]) test('nearby measured amount requires confir
   assert.equal(w.$('#touchsale_item_qtya').val(), accept ? '1.900' : '1');
   dom.window.close();
 });
-test('completed-sale return focuses search when already on New Sale', async () => {
-  const { dom, w } = fixture();
-  const start = source.indexOf("$(document).on('click', '#newsalespage .sale-done-primary'");
-  w.eval(source.slice(start, source.indexOf('\n});', start) + 4));
-  w.$('.sale-done-primary').trigger('click');
-  await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(w.document.activeElement.id, 'sales_new_item_name');
-  assert.equal(w.PosnicPro.sales._focusAfterCompletedSale, true);
-  dom.window.close();
+test('completed-sale return leaves search without focus, unless the device opts in', async () => {
+  for (const focusNewSale of [false, true]) {
+    const { dom, w } = fixture();
+    w.location.hash = '#/sales/new';
+    w.db = { saleAutoFocus: { get: () => Promise.resolve({ focusNewSale }) } };
+    const helper = source.indexOf('PosnicPro.sales.autoFocusSearch = function');
+    w.eval(source.slice(helper, source.indexOf('\n};', helper) + 3));
+    const start = source.indexOf("$(document).on('click', '#newsalespage .sale-done-primary'");
+    w.eval(source.slice(start, source.indexOf('\n});', start) + 4));
+    w.document.getElementById('sales_new_item_name').focus();
+    w.$('.sale-done-primary').trigger('click');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(w.document.activeElement.id === 'sales_new_item_name', focusNewSale);
+    dom.window.close();
+  }
 });
 test('bundled SweetAlert accepts Promise confirmation and applies its direct result', async () => {
   const { dom, w } = fixture();

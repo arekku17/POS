@@ -1325,7 +1325,12 @@ PosnicPro.users = {
             branchRecord.push({name: response.data.branch_name, phone: response.data.branch_phone, email: response.data.branch_email, address: response.data.branch_address, image: response.data.branch_logo});
             db.customerDisplay.put({id: '2', 'clear': 'no', 'get': 'no', branch: branchRecord});
             db.currentbranch.put({id: '1', branch_id: response.data.branch_id, branch_name: response.data.branch_name, user_id: response.data.user_id});
-            db.saleAutoFocus.put({id: '1', branch_id: response.data.branch_id, addSale: true, editSale: true, holdSale: true});
+            // Signing in keeps this device's choice; search gets no focus by default.
+            db.saleAutoFocus.get('1').then(function (saved) {
+                return !!saved && saved.focusNewSale === true;
+            }).catch(function () { return false; }).then(function (focusNewSale) {
+                db.saleAutoFocus.put({id: '1', branch_id: response.data.branch_id, focusNewSale: focusNewSale, editSale: true, holdSale: true});
+            });
             db.recevingAutoFocus.put({id: '1', branch_id: response.data.branch_id, addReceiving: true, editReceiving: true});
 
             db.currentregister.get('1').then(function (data) {

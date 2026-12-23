@@ -212,6 +212,7 @@ function bootPreCompletionVoid() {
       renderCharges: () => { calls.renderCharges += 1; },
       setDefaults: () => { calls.setDefaults += 1; },
       customerViewDisplay: () => { calls.customerViewDisplay += 1; },
+      autoFocusSearch: () => { $('#sales_new_item_name').trigger('focus'); },
       clear: {},
     },
   };
