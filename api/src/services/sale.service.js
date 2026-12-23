@@ -7,6 +7,7 @@ const StockLogsRepository = require('../repositories/stock-log.repository');
 const ItemRepository = require('../repositories/item.repository');
 const CustomerRepository = require('../repositories/customer.repository');
 const RegisterRepository = require('../repositories/register.repository');
+const { isUnpaid, newlyPaid, saleTakings } = require('../helpers/register-cash');
 const branchesRepository = require('../repositories/branch.repository');
 const salesRepository = require('../repositories/sale.repository');
 const { ERROR_MESSAGES } = require('../constants/sales.constants');
@@ -386,9 +387,13 @@ const processSale = async (
 
     // Fetch Existing Sale if Edit
     let existingSale = null;
+    let takingsBeforeEdit = null; // only for a bill still owing money
     if (id !== '') {
       existingSale = await salesRepository.getById(id);
       if (existingSale) {
+        // Read now: saving rewrites this same document.
+        if (isUnpaid(existingSale) || /^partial/i.test(existingSale.payment_status || ''))
+          takingsBeforeEdit = saleTakings(existingSale);
         if (existingSale.payment_correction_pending)
           return { status: false, message: 'Finish the pending payment correction first.' };
         if (existingSale.extension_stock_operation)
@@ -1981,6 +1986,11 @@ const processSale = async (
         registerItems_return_total: 0.0,
         register_paymentmode: data.payment_mode,
         multi_payment: data.multi_payment || [],
+        // What was actually collected, so the drawer is not told to expect
+        // the money of a bill that was left unpaid.
+        payment_status: paymentStatus,
+        paid_amount: partialBalance,
+        sale_process: saleProcess,
       };
 
       if (id === '') {
@@ -1993,9 +2003,20 @@ const processSale = async (
       } else {
         // EDIT: update existing register_sales entry for this sale
         await registerRepository.updateSaleRegisterEntry({
+          registerId: data.register_id,
           saleId: id,
           licenseId,
           registerData,
+          collected:
+            takingsBeforeEdit &&
+            newlyPaid(takingsBeforeEdit, {
+              payment_status: paymentStatus,
+              sale_process: saleProcess,
+              payment_mode: data.payment_mode,
+              multi_payment: data.multi_payment,
+              sales_total: finalSaleTotAmount,
+              partial_balance: partialBalance,
+            }),
         });
       }
     }

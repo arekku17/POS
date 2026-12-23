@@ -22,6 +22,7 @@ class RegisterModel extends BaseModel {
       lock_acquired_at: { type: 'Date', select: false },
       license: { type: 'ObjectId', select: false },
       register_sales: { type: 'Array', select: true },
+      register_collected: { type: 'Array', select: true },
       cashInOutDetail: { type: 'Array', select: true },
       cashDenomDetail: { type: 'Array', select: true },
       countedAmount: { type: 'Array', select: true },

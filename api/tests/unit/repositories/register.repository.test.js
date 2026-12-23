@@ -849,6 +849,41 @@ describe('RegisterRepository', () => {
   });
 
   describe('updateSaleRegisterEntry', () => {
+    const settle = (extra) => ({
+      registerId: FAKE_REG,
+      saleId: FAKE_ID,
+      licenseId: FAKE_LICENSE,
+      registerData: { register_amount: 100, register_paymentmode: 'Cash', sale_no: 'S1' },
+      collected: { Cash: 100 },
+      ...extra,
+    });
+    const pushes = () => col.updateOne.mock.calls.map(([, u]) => u.$push).filter(Boolean);
+
+    test('a phone order paid here becomes a sale of this session', async () => {
+      col.updateOne.mockResolvedValue({ matchedCount: 0 });
+      col.findOne.mockResolvedValue(null);
+      modelMock.getCollection = jest.fn().mockResolvedValue(col);
+      await repo.updateSaleRegisterEntry(settle());
+      expect(pushes()).toEqual([
+        { register_sales: expect.objectContaining({ register_amount: 100 }) },
+      ]);
+    });
+    test('a bill of another session only brings its money', async () => {
+      col.updateOne.mockResolvedValue({ matchedCount: 0 });
+      col.findOne.mockResolvedValue({ _id: 'other' });
+      modelMock.getCollection = jest.fn().mockResolvedValue(col);
+      await repo.updateSaleRegisterEntry(settle());
+      expect(pushes()).toEqual([
+        { register_collected: expect.objectContaining({ takings: { Cash: 100 } }) },
+      ]);
+    });
+    test('an edit that collects nothing adds nothing', async () => {
+      col.updateOne.mockResolvedValue({ matchedCount: 0 });
+      modelMock.getCollection = jest.fn().mockResolvedValue(col);
+      await repo.updateSaleRegisterEntry(settle({ collected: null }));
+      await repo.updateSaleRegisterEntry(settle({ collected: {} }));
+      expect(pushes()).toEqual([]);
+    });
     test('updates sale entry', async () => {
       modelMock.getCollection = jest.fn().mockResolvedValue(col);
       const r = await repo.updateSaleRegisterEntry({
@@ -867,7 +902,7 @@ describe('RegisterRepository', () => {
       expect(r.message).toBe(SUCCESS_MESSAGES.CHANGES_RETRIEVED);
       expect(col.updateOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          'register_sales.sale_id': expect.anything(),
+          'register_sales.sales_id': expect.anything(),
           license: FAKE_LICENSE,
         }),
         expect.objectContaining({ $set: expect.any(Object) })

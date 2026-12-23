@@ -2,6 +2,7 @@ const RegisterModel = require('../models/register.model');
 const BaseModel = require('../models/base.model');
 const baseRepository = require('../repositories/base.repository');
 const { ObjectId } = require('mongodb');
+const { sessionCash } = require('../helpers/register-cash');
 const { formatRegisterDate } = require('../helpers/registers.helper');
 const {
   ERROR_MESSAGES,
@@ -766,6 +767,8 @@ class RegisterRepository {
         cashout_amount: parseFloat(data.out_amount) || 0.0,
         cashin_description: (data.in_description || '').trim(),
         cashout_description: (data.out_description || '').trim(),
+        date: new Date(),
+        user: this.model.user?.username || this.model.user?.firstname || '',
       };
 
       const filter = {
@@ -863,42 +866,47 @@ class RegisterRepository {
   }
 
   /*
-   * Expected CASH in the drawer for a session document, by the one agreed
-   * formula: opening float + cash takings (single-mode cash sales and the
-   * cash slice of multi-payments) + Σ cash-in − Σ cash-out. Mirrors the tally
-   * cashRegisterOpenManualModel shows live.
+   * The sales of a session as they stand now, by id. Counting must never fail
+   * over this: without them the session's own lines are used.
    */
-  _expectedCashAtClose(document) {
-    let cashSales = 0;
-    for (const regSale of document.register_sales || []) {
-      let multiPayment = regSale.multi_payment;
-      if (typeof multiPayment === 'string') {
-        try {
-          multiPayment = JSON.parse(multiPayment);
-        } catch (e) {
-          multiPayment = {};
-        }
-      }
-      if (
-        multiPayment &&
-        typeof multiPayment === 'object' &&
-        Object.keys(multiPayment).length > 0
-      ) {
-        for (const [method, amount] of Object.entries(multiPayment)) {
-          if (String(method).toLowerCase() === 'cash') cashSales += parseFloat(amount) || 0;
-        }
-      } else if (String(regSale.register_paymentmode || '').toLowerCase() === 'cash') {
-        cashSales += parseFloat(regSale.register_amount) || 0;
-      }
+  async _sessionSales(document) {
+    const ids = (document.register_sales || [])
+      .map((entry) => String(entry.sales_id || ''))
+      .filter((id) => ObjectId.isValid(id))
+      .map((id) => new ObjectId(id));
+    if (!ids.length) return new Map();
+    try {
+      const sales = await this.model.getCollection('sales');
+      const rows = await sales
+        .find(
+          { _id: { $in: ids }, ...(document.license ? { license: document.license } : {}) },
+          {
+            projection: {
+              payment_status: 1,
+              sale_process: 1,
+              payment_mode: 1,
+              multi_payment: 1,
+              sales_total: 1,
+              partial_balance: 1,
+              cashregister_id: 1,
+            },
+          }
+        )
+        .toArray();
+      return new Map(rows.map((row) => [String(row._id), row]));
+    } catch (error) {
+      console.error('session sales not read:', error.message);
+      return new Map();
     }
-    let cashIn = 0;
-    let cashOut = 0;
-    for (const entry of document.cashInOutDetail || []) {
-      cashIn += parseFloat(entry.cashin_amount) || 0;
-      cashOut += parseFloat(entry.cashout_amount) || 0;
-    }
-    const openingFloat = parseFloat(document.opening_float) || 0;
-    return Math.round((openingFloat + cashSales + cashIn - cashOut) * 100) / 100;
+  }
+
+  /*
+   * Expected CASH in the drawer for a session document, by the one agreed
+   * formula: opening float + cash takings + cash in - cash out. The live
+   * screen and the close both use it, so they cannot disagree.
+   */
+  async _drawer(document) {
+    return sessionCash(document, await this._sessionSales(document));
   }
 
   async registercloseUpdate(data) {
@@ -944,7 +952,7 @@ class RegisterRepository {
               message: 'Finish the pending payment correction before closing this register.',
             };
           correctionRevision = session.payment_correction_revision;
-          const expected = this._expectedCashAtClose(session);
+          const expected = (await this._drawer(session)).expected;
           const countedEntry = (session.countedAmount || []).find(
             (c) => String(c.paymenttype || '').toLowerCase() === 'cash'
           );
@@ -1036,83 +1044,19 @@ class RegisterRepository {
         throw new Error(ERROR_MESSAGES.REGISTER_NOT_OPENED);
       }
 
-      // Calculate payment tally dynamically for all payment methods
+      // One entry per payment method; Cash is what the drawer should hold.
+      const drawer = await this._drawer(document);
       const paymentTally = {};
-
-      if (document.register_sales && Array.isArray(document.register_sales)) {
-        for (const regSale of document.register_sales) {
-          let hasMultiPayment = false;
-
-          if (regSale.multi_payment) {
-            let multiPayment = regSale.multi_payment;
-
-            // Parse if string
-            if (typeof multiPayment === 'string') {
-              try {
-                multiPayment = JSON.parse(multiPayment);
-              } catch (e) {
-                multiPayment = {};
-              }
-            }
-
-            // Check if multi_payment has any keys (not empty object)
-            if (
-              typeof multiPayment === 'object' &&
-              multiPayment !== null &&
-              Object.keys(multiPayment).length > 0
-            ) {
-              hasMultiPayment = true;
-              for (const [method, amount] of Object.entries(multiPayment)) {
-                const amt = parseFloat(amount) || 0;
-                if (amt > 0) {
-                  const methodKey = method.charAt(0).toUpperCase() + method.slice(1).toLowerCase();
-                  paymentTally[methodKey] = (paymentTally[methodKey] || 0) + amt;
-                }
-              }
-            }
-          }
-
-          // Use single payment mode if no multi_payment
-          if (!hasMultiPayment) {
-            const paymentMode = regSale.register_paymentmode || '';
-            const amount = parseFloat(regSale.register_amount) || 0;
-
-            if (amount > 0 && paymentMode) {
-              let methodKey =
-                paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1).toLowerCase();
-              if (methodKey === 'Creditcard') {
-                methodKey = 'Card';
-              }
-              paymentTally[methodKey] = (paymentTally[methodKey] || 0) + amount;
-            }
-          }
-        }
+      for (const [method, amount] of Object.entries(drawer.methods)) {
+        if (amount > 0) paymentTally[method] = amount;
       }
-
-      // Add cash in/out to Cash expected (PHP lines 246-260)
-      let cashInAmount = 0;
-      let cashOutAmount = 0;
-      if (document.cashInOutDetail && Array.isArray(document.cashInOutDetail)) {
-        for (const cashInOut of document.cashInOutDetail) {
-          cashInAmount += parseFloat(cashInOut.cashin_amount) || 0;
-          cashOutAmount += parseFloat(cashInOut.cashout_amount) || 0;
-        }
-      }
-
-      const openingFloat = parseFloat(document.opening_float) || 0;
-      if (paymentTally['Cash']) {
-        paymentTally['Cash'] = openingFloat + paymentTally['Cash'] + cashInAmount - cashOutAmount;
-      } else if (openingFloat > 0 || cashInAmount > 0 || cashOutAmount > 0) {
-        paymentTally['Cash'] = openingFloat + cashInAmount - cashOutAmount;
-      }
-
-      // Round all values
-      for (const method in paymentTally) {
-        paymentTally[method] = Math.round(paymentTally[method] * 100) / 100;
+      if (drawer.expected || drawer.cash_sales || drawer.cash_in || drawer.cash_out) {
+        paymentTally.Cash = drawer.expected;
       }
 
       const simplifiedDoc = BaseModel.simplifyFields(document);
       simplifiedDoc.paymentTally = paymentTally;
+      simplifiedDoc.drawer = { ...drawer, opened_at: document.register_opendate || null };
 
       // Add register_id to response for frontend use
       simplifiedDoc.register_id = id;
@@ -1665,6 +1609,12 @@ class RegisterRepository {
       const collection = await this.model.getCollection('cashregister');
       const registerId = new ObjectId(data.register_id);
 
+      // The cash screen sends the counted total with its pieces: a number, or
+      // null when the count was cleared. Older callers send neither.
+      const savesTotal = data.counted !== undefined;
+      const counted = parseFloat(data.counted);
+      const hasTotal = Number.isFinite(counted) && counted >= 0;
+
       // Remove existing denomination for this register
       const pullResult = await collection.updateOne(
         {
@@ -1678,6 +1628,7 @@ class RegisterRepository {
             cashDenomDetail: {
               remove_id: registerId,
             },
+            ...(savesTotal ? { countedAmount: { paymenttype: 'cash' } } : {}),
           },
         }
       );
@@ -1707,6 +1658,9 @@ class RegisterRepository {
         {
           $push: {
             cashDenomDetail: pushData,
+            ...(savesTotal && hasTotal
+              ? { countedAmount: { paymenttype: 'cash', value: counted } }
+              : {}),
           },
         }
       );
@@ -1875,13 +1829,17 @@ class RegisterRepository {
     }
   }
 
-  async updateSaleRegisterEntry({ saleId, licenseId, registerData }) {
+  async updateSaleRegisterEntry({ registerId, saleId, licenseId, registerData, collected }) {
     try {
       const collection = await this.model.getCollection('cashregister');
       const saleObjectId = new ObjectId(saleId);
 
-      await collection.updateOne(
-        { 'register_sales.sale_id': saleObjectId, license: licenseId },
+      const result = await collection.updateOne(
+        {
+          'register_sales.sales_id': saleObjectId,
+          license: licenseId,
+          ...(registerId ? { _id: new ObjectId(registerId) } : {}),
+        },
         {
           $set: {
             'register_sales.$.sales_id': saleObjectId,
@@ -1891,9 +1849,36 @@ class RegisterRepository {
             'register_sales.$.register_tax': registerData.register_tax,
             'register_sales.$.register_paymentmode': registerData.register_paymentmode,
             'register_sales.$.multi_payment': registerData.multi_payment || [],
+            'register_sales.$.payment_status': registerData.payment_status,
+            'register_sales.$.paid_amount': registerData.paid_amount,
           },
         }
       );
+
+      // The bill was opened outside this session and is being paid in it: a
+      // parked or phone order that no session has yet is a sale of this one,
+      // and a bill another session already lists only brings its money here.
+      if (registerId && !result?.matchedCount && collected && Object.keys(collected).length) {
+        const elsewhere = await collection.findOne(
+          { 'register_sales.sales_id': saleObjectId, license: licenseId },
+          { projection: { _id: 1 } }
+        );
+        await collection.updateOne(
+          { _id: new ObjectId(registerId), license: licenseId },
+          {
+            $push: elsewhere
+              ? {
+                  register_collected: {
+                    sales_id: saleObjectId,
+                    sale_no: registerData.sale_no,
+                    date: registerData.date,
+                    takings: collected,
+                  },
+                }
+              : { register_sales: registerData },
+          }
+        );
+      }
 
       return {
         status: true,

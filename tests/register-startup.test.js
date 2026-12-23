@@ -150,7 +150,7 @@ test('Cash Register offers Resume even when the browser still remembers Open', (
     PosnicPro: { registers: {}, local: { get: () => 'Open' } },
     $: (selector) => ({ text: (value) => ({ html: () => value }), html: (value) => {
       if (selector === '#register_overview_body') rendered = value;
-    } }),
+    }, toggle() {} }),
   };
   const source = registers.slice(registers.indexOf('    renderOverview: function'), registers.indexOf('    /* Row\'s Open/Resume'));
   vm.runInNewContext('PosnicPro.registers = {' + source + '};', context);

@@ -8169,3 +8169,55 @@ dialog.lf-options-panel header button[aria-label="Close"] {
 .dashboard-custom-panel input { margin-top: 2px; }
 @media (max-width: 991.98px) { .sales-avg-col { margin-top: 18px; } }
 @media (min-width: 992px) { .sales-avg-col { border-left: 1px solid #eef0f3; } }
+
+/* Cash register screen (registers.js desk). */
+/* The state tiles keep their own ink: it is paired with their own tint. */
+.cash-tile {--cash-ok:#146c37; --cash-short:#b42318; --cash-over:#8a5a00;}
+.cash-desk-head {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;}
+.cash-desk-totals {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:24px;}
+.cash-tile {background:var(--theme-card-bg, #fff); border:1px solid var(--theme-border-color, #e5e8ef); border-radius:10px; padding:16px 20px; min-width:0;}
+.cash-tile-label {display:block; margin:0 0 4px; font-size:14px; color:var(--theme-text-muted, #5b6577);}
+.cash-tile strong, .cash-tile-input {font-size:30px; line-height:1.3; font-weight:700; color:var(--theme-text-primary, #16203a); font-variant-numeric:tabular-nums;}
+.cash-tile strong {display:block; overflow-wrap:anywhere;}
+.cash-tile-input {display:flex; align-items:baseline; border-bottom:2px solid var(--theme-border-color, #c9d1de);}
+.cash-tile-input:focus-within {border-color:var(--theme-primary-color, #0969da);}
+.cash-tile-input input {flex:1; width:100%; min-width:0; padding:0; border:0; outline:0; background:none; font:inherit; color:inherit;}
+.cash-tile-input input::placeholder {color:var(--theme-text-muted, #5b6577); opacity:.45; font:inherit;}
+.cash-tile.is-ok {background:#e9f8ef; border-color:#9fdcb7;}
+.cash-tile.is-ok :is(strong,.cash-tile-label) {color:var(--cash-ok);}
+.cash-tile.is-short {background:#fdecec; border-color:#f3b3b3;}
+.cash-tile.is-short :is(strong,.cash-tile-label) {color:var(--cash-short);}
+.cash-tile.is-over {background:#fff6e0; border-color:#f0d28a;}
+.cash-tile.is-over :is(strong,.cash-tile-label) {color:var(--cash-over);}
+.cash-count {display:grid; grid-template-columns:repeat(auto-fit,minmax(236px,1fr)); gap:8px 24px; align-items:start;}
+.cash-count-group h6 {margin:0 0 6px; color:var(--theme-text-muted, #5b6577);}
+.cash-count-row {display:grid; grid-template-columns:56px 32px 48px 32px minmax(0,1fr); align-items:center; gap:4px; padding:4px 0;}
+.cash-count-name {font-size:16px; font-weight:600; font-variant-numeric:tabular-nums;}
+.cash-count-row .btn {height:38px; padding:0; font-size:20px; line-height:1;}
+.cash-count-row .cash-count-input {height:38px; padding:0 4px; text-align:center; font-size:16px;}
+.cash-count-sum {text-align:right; font-variant-numeric:tabular-nums; color:var(--theme-text-primary, #16203a); white-space:nowrap;}
+.cash-count-row.has-count .cash-count-input {border-color:var(--theme-primary-color, #0969da); font-weight:700; color:var(--theme-text-primary, #16203a);}
+.cash-move-buttons {display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.cash-move-buttons .btn {padding:10px; font-size:16px;}
+.cash-move-form {margin-top:14px;}
+.cash-move-form label {margin:8px 0 4px;}
+.cash-move-list {list-style:none; margin:14px 0 0; padding:0; max-height:280px; overflow-y:auto;}
+.cash-move-list li {display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--theme-border-color, #e5e8ef);}
+.cash-move-note {flex:1; min-width:0; overflow-wrap:anywhere;}
+.cash-move-note small {display:block;}
+.cash-breakdown {margin:0;}
+.cash-breakdown > div {display:flex; justify-content:space-between; gap:12px; padding:6px 0;}
+.cash-breakdown dt {font-weight:400;}
+.cash-breakdown dd {margin:0; font-variant-numeric:tabular-nums;}
+.cash-breakdown .total {border-top:1px solid var(--theme-border-color, #e5e8ef); margin-top:4px; padding-top:10px; font-size:17px;}
+.cash-breakdown .total :is(dt,dd) {font-weight:700;}
+.cash-breakdown .is-short {color:var(--theme-danger-color, #b42318);}
+.cash-breakdown .is-over {color:var(--theme-warning-color, #8a5a00);}
+.cash-breakdown .is-ok {color:var(--theme-success-color, #146c37);}
+@media (max-width:767px) {
+    .cash-desk-totals {grid-template-columns:1fr 1fr; gap:10px;}
+    #cash_difference_tile {grid-column:1/-1;}
+    .cash-tile {padding:12px 14px;}
+    .cash-tile strong, .cash-tile-input {font-size:23px;}
+    .cash-desk-head .btn {width:100%;}
+}

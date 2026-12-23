@@ -32,7 +32,7 @@
     ['Employees', 'users', ['user', 'read'], 'users staff team'],
     ['Add Employee', 'users/new', ['user', 'write'], 'user staff create'],
     ['Employee Reports', 'userreport', ['report', 'read'], 'staff user analytics'],
-    ['Cash Register', 'registers', ['sales', 'read'], 'till drawer open close denomination'],
+    ['Cash Register', 'registers', ['sales', 'read'], 'till drawer open close denomination count cash in out corte de caja arqueo entradas salidas'],
     [
       'Billing outlets',
       'billingoutlets',

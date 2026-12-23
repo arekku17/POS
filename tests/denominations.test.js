@@ -170,6 +170,19 @@ test('a shop in Nigeria or Indonesia does not get rupee buttons', () => {
   assert.ok(d.for('Rp').includes(100000), 'the rupiah set has no large notes');
 });
 
+test('pesos use the notes and coins the shop really has', () => {
+  const d = loadDenominations();
+  const pesos = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+  assert.deepStrictEqual(d.for('$'), pesos);
+  assert.deepStrictEqual(d.for('MX$'), pesos);
+});
+
+test('closing the register prints nothing', () => {
+  const registers = stripComments(read('frontend', 'static', 'script', 'js', 'modules', 'js', 'registers.js'));
+  assert.match(registers, /registers\/registerClose/);
+  assert.doesNotMatch(registers, /\bprint/i);
+});
+
 test('an unknown currency falls back to a 1-2-5 ladder, not to one country', () => {
   /*
    * Almost every currency is built on 1, 2 and 5 by powers of ten, so this is

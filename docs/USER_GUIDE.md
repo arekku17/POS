@@ -101,9 +101,10 @@ That is a sale. Stock has come down by one, and the takings are recorded.
 
 ### 5. Close the register
 
-At the end of the day: **Register → Cash Register → Close**. Count the drawer,
-enter the total, and Posnic shows any difference between what you counted and
-what it expected.
+**Manage → Cash Register** shows what should be in the drawer. Enter how many
+notes and coins you have, or type the total, and Posnic shows what is missing or
+left over. Record money put in or taken out on the same page. **Close out the
+register** saves the count and the difference. It does not print anything.
 
 ---
 
