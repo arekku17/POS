@@ -294,6 +294,13 @@
         });
     }
 
+    /* Fetch the drawing libraries before the first receipt needs them. */
+    function warm() {
+        var eolo = PosnicPro.eoloPrinter && PosnicPro.eoloPrinter.enabled();
+        if (isConnected()) loadLibraries().catch(function () { /* loaded on print */ });
+        else if (eolo && !window.html2canvas) PosnicPro.lazy.load('html2canvas').catch(function () { /* loaded on print */ });
+    }
+
     function printTest() {
         var now = new Date().toLocaleString('es-MX');
         var html = '<article class="rd-document" data-receipt-design="' + paper() + '" style="font-family:Arial,sans-serif;font-size:14px;text-align:center;padding:2mm 0">' +
@@ -326,6 +333,7 @@
         disconnect: disconnect,
         printHtml: printHtml,
         renderImage: renderImage,
+        warm: warm,
         refresh: refresh
     };
 
@@ -396,5 +404,5 @@
         });
     }
 
-    PosnicPro.saleReceiptSpanish = { apply: applySpanish };
+    PosnicPro.saleReceiptSpanish = { apply: applySpanish, warm: function () { loadSpanish().catch(function () { /* loaded on print */ }); } };
 }());

@@ -43,6 +43,14 @@
 const session = require('express-session');
 const { MongoStore } = require('connect-mongo');
 
+/*
+ * An unchanged session is re-dated at most this often. express-session holds
+ * every response until the touch is written, so without it each request pays an
+ * extra database round trip. Five minutes off a day-long sliding expiry is
+ * invisible; a session whose contents change is still saved at once.
+ */
+const TOUCH_AFTER_SECONDS = 5 * 60;
+
 class TenantAwareSessionStore extends session.Store {
   /**
    * @param {object}   [deps]
@@ -74,7 +82,8 @@ class TenantAwareSessionStore extends session.Store {
    * large part of why the bug above survived.
    */
   get _base() {
-    if (!this._baseStore) this._baseStore = MongoStore.create({ mongoUrl: this._uri });
+    if (!this._baseStore)
+      this._baseStore = MongoStore.create({ mongoUrl: this._uri, touchAfter: TOUCH_AFTER_SECONDS });
     return this._baseStore;
   }
 
@@ -95,6 +104,7 @@ class TenantAwareSessionStore extends session.Store {
         client: t.db.client,
         dbName: t.tenantDb,
         collectionName: 'sessions',
+        touchAfter: TOUCH_AFTER_SECONDS,
       });
       this._perShop.set(t.tenantDb, s);
     }

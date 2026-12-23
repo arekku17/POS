@@ -976,7 +976,9 @@ PosnicPro.sales.view = {
             done();
         }, function () { done(); /* print what we have rather than nothing */ });
     },
-    printSale: function (id, name, isKotHistoryPrint, layoutOverride) {
+    /* `loaded` is the sale as GET sales/:id returns it, when the caller already
+       has it (a save that asked for its receipt): printed without a request. */
+    printSale: function (id, name, isKotHistoryPrint, layoutOverride, loaded) {
         PosnicPro.sales.view._layoutOverride =
             (layoutOverride === 'a4' || layoutOverride === 'standard') ? layoutOverride : null;
         /* The PAPER has to follow the same choice. printView resolves the page
@@ -987,7 +989,7 @@ PosnicPro.sales.view = {
         $('.Hide-Disc').show();
         $('.gst-text-value,.print_igst_tax_view,.cgst-text-value,.print_csgst_tax_view').html('');
 
-        PosnicPro.get('sales/' + id, function (response) {
+        var show = function (response) {
             // A failed lookup used to end here in silence, so pressing Print
             // Receipt appeared to do nothing at all. Say what went wrong.
             if (!response || response.type !== 'success') {
@@ -1031,7 +1033,9 @@ PosnicPro.sales.view = {
                 PosnicPro._printTypeOverride = null;
                 PosnicPro.sales.view._layoutOverride = null;
             }
-        }, function (xhr) {
+        };
+        if (loaded) { show({ type: 'success', data: loaded }); return; }
+        PosnicPro.get('sales/' + id, show, function (xhr) {
             /* There was no error handler here at all, so a dropped request
                left the paper choice set and the NEXT receipt printed on the
                wrong stock with nothing to explain it. */

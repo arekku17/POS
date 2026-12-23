@@ -2054,6 +2054,9 @@ PosnicPro.sales = {
 
         // Load methods from this till's API each time. Startup may still be
         // loading, or settings/sync may have changed since the screen opened.
+        // A 1 / 2 charge uses the list fetched when the screen opened (see
+        // quickPay.warm): the sale itself is the first request it makes.
+        if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay.methodsKnown()) { methodsReady = true; }
         if (methodsReady !== true && typeof PosnicPro.get === 'function') {
             if (PosnicPro.sales._loadingPaymentMethods) return;
             PosnicPro.sales._loadingPaymentMethods = true;
@@ -4581,6 +4584,11 @@ PosnicPro.sales.addSale = {
                 PosnicPro.alert('error', error.message);
                 return;
             }
+            // Printed right after the save: have the receipt come back with the
+            // bill number. Added after the journal, which records the sale itself.
+            if (PosnicPro.sales.quickPay && PosnicPro.sales.quickPay._print) {
+                params.data = JSON.stringify(Object.assign(JSON.parse(params.data), { with_receipt: true }));
+            }
             PosnicPro.post(params, function (response) {
                 // ✅ Clear submission flag
     PosnicPro.sales.submissionInProgress = false;
@@ -4650,7 +4658,7 @@ PosnicPro.sales.addSale = {
                     if (PosnicPro.askposnic) PosnicPro.askposnic.checkout = null;
                     $('#ask_checkout_payment').remove();
                     if (PosnicPro.sales.saleProcess !== 'KOT' && (PosnicPro.sales.parkedMenu.printEnabled(response.data.print) || askPrint)) {
-                        PosnicPro.sales.view.printSale(response.data.sales_id, 'sale');
+                        PosnicPro.sales.view.printSale(response.data.sales_id, 'sale', false, null, response.data.receipt);
                     }
                     if (isKotNewSale && PosnicPro.kotPrint) PosnicPro.kotPrint.afterSave(response.data.sales_id);
                     if (response.data.mail === true && $('#sales_new_customer_email').val() !== "") {
@@ -11478,6 +11486,7 @@ PosnicPro.sales.chooseBarcodeItem = function (items) {
 PosnicPro.sales.autoFocusSearch = function () {
     var box = document.getElementById('sales_new_item_name');
     if (!box) { return; }
+    if (PosnicPro.sales.quickPay) { PosnicPro.sales.quickPay.warmSoon(); }
     // The receipt's print frame and the finished-sale card keep the focus too,
     // and keys pressed there never reach the sale screen.
     var held = document.activeElement;
@@ -12226,6 +12235,11 @@ PosnicPro.sales.quickPay = {
         return window.location.hash === '#/sales/new' && sales.SaleAction === 'add' &&
             !sales.paymentOnlyMode && sales.saleProcess !== 'KOT' && sales.saleProcess !== 'edit';
     },
+    /* A dialog is on screen. Asked on every key, so the browser finds the few
+       candidates itself: jQuery's :visible in the selector walks the page. */
+    dialogOpen: function () {
+        return $(document.querySelectorAll('.modal.show, .swal2-modal')).is(':visible');
+    },
     /* 1 / 2 pressed on Nueva venta: charge the cart as it stands. */
     chargeCart: function (kind) {
         var self = PosnicPro.sales.quickPay;
@@ -12247,7 +12261,7 @@ PosnicPro.sales.quickPay = {
             setTimeout(function () {
                 self._busy = false;
                 // Something else needs an answer first (another dialog opened).
-                if (!self._newSale() || $('.modal.show:visible, .swal2-modal:visible').length) { return; }
+                if (!self._newSale() || PosnicPro.sales.quickPay.dialogOpen()) { return; }
                 if (!self._cartHasItems()) {
                     PosnicPro.alert('warning', PosnicPro.i18n.t('lang_add_at_least_one_item', 'Add at least one item.'));
                     return;
@@ -12328,15 +12342,51 @@ PosnicPro.sales.quickPay = {
         // multi-payment keeps Save disabled until the split adds up
         $('#save_btn').prop('disabled', false);
         self._print = true;
+        PosnicPro.ticketTimes = { key: pending.at };   // read by eoloPrinter
         sales.addSale.cartOrderSubmit();
         // A refused save leaves the tender open for the cashier; don't let the
         // print request leak into some later, unrelated sale.
         setTimeout(function () { self._print = false; }, 30000);
     },
+    _methodsBranch: null,   // branch whose payment methods were last fetched
+    _warmedAt: 0,
+    methodsKnown: function () {
+        var self = PosnicPro.sales.quickPay;
+        return !!self._pending && self._methodsBranch !== null &&
+            self._methodsBranch === PosnicPro.local.get('branch_id_set');
+    },
+    /* Everything a 1 / 2 charge needs besides the sale, fetched while the
+       cashier is still adding products: payment methods, the receipt drawing
+       library and its Spanish wording. Runs when the screen
+       opens and again after each sale, so another till's change is picked up.
+       A failure here is silent: the charge then fetches what it lacks. */
+    warm: function () {
+        var self = PosnicPro.sales.quickPay;
+        if (!self._newSale()) { return; }
+        var branch = PosnicPro.local.get('branch_id_set');
+        // The search box is asked about its focus many times in one sale.
+        if (self._methodsBranch === branch && Date.now() - self._warmedAt < 60000) { return; }
+        PosnicPro.get('setting/getPaymentAll', function (response) {
+            if (!response || response.type !== 'success' || !Array.isArray(response.data)) { return; }
+            if (branch !== PosnicPro.local.get('branch_id_set')) { return; }
+            PosnicPro.configPaymentType = response.data.map(function (row) { return { payment_value: row.payment_value, enabled: row.enabled !== false }; });
+            self._methodsBranch = branch;
+            self._warmedAt = Date.now();
+        }, function () { /* asked again on the charge */ });
+        if (PosnicPro.bluetoothPrinter && PosnicPro.bluetoothPrinter.warm) { PosnicPro.bluetoothPrinter.warm(); }
+        if (PosnicPro.saleReceiptSpanish && PosnicPro.saleReceiptSpanish.warm) { PosnicPro.saleReceiptSpanish.warm(); }
+    },
+    /* After the screen's own requests, and after a ticket on its way out. */
+    warmSoon: function () {
+        var self = PosnicPro.sales.quickPay;
+        clearTimeout(self._warmTimer);
+        self._warmTimer = setTimeout(self.warm, 1200);
+    },
     takePrint: function () {
         var self = PosnicPro.sales.quickPay;
         var p = self._print;
         self._print = false;
+        if (p && PosnicPro.ticketTimes) { PosnicPro.ticketTimes.saved = Date.now(); }
         return p;
     }
 };
@@ -12356,7 +12406,7 @@ PosnicPro.sales.saleKeys = {
     _listening: function (target) {
         if (window.location.hash !== '#/sales/new' || !$('#sales_new_item_name').is(':visible')) { return false; }
         if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) { return false; }
-        return !$('.modal.show:visible, .swal2-modal:visible, .swal-overlay--show-modal, .select2-container--open').length &&
+        return !PosnicPro.sales.quickPay.dialogOpen() && !document.querySelector('.swal-overlay--show-modal, .select2-container--open') &&
             !$('#infobar-settings-sidebar-tender-details').hasClass('sidebarview');
     },
     _take: function () {

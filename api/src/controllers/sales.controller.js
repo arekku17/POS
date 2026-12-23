@@ -785,6 +785,11 @@ class SalesController extends BaseController {
         payload = safeJsonParse(payload.data, payload);
       }
 
+      // How the till wants its answer, not part of the sale: taken out before the
+      // payload is fingerprinted, or a retry without it would look like a change.
+      const withReceipt = payload.with_receipt === true;
+      delete payload.with_receipt;
+
       await this.ensureContext(req); // Ensure BaseModel globals are set
       const user = req.user || {};
       const billingTransactionId = String(payload.billing_transaction_id || '').trim();
@@ -915,9 +920,15 @@ class SalesController extends BaseController {
 
       // A held bill is not a completed sale, so it earns/redeems nothing yet.
       if (processValue !== 'Hold') {
-        await this.applyLoyaltyEarn(req, result.data);
-        await this.applyCoupon(req, result.data);
-        await this.applyCashback(req, result.data);
+        // The sale is saved; these three book to separate ledgers and never fail
+        // it, so they run side by side with reading the receipt back.
+        const [, , , receipt] = await Promise.all([
+          this.applyLoyaltyEarn(req, result.data),
+          this.applyCoupon(req, result.data),
+          this.applyCashback(req, result.data),
+          withReceipt ? this.receiptForSavedSale(req, result.data) : null,
+        ]);
+        if (receipt) result.data.receipt = receipt;
       }
 
       return this.success(res, result.data, message, 200);
@@ -925,6 +936,31 @@ class SalesController extends BaseController {
       if (Number.isInteger(error.status) && typeof error.code === 'string')
         return res.status(error.status).json({ error: { code: error.code } });
       next(error);
+    }
+  }
+
+  /*
+   * The document GET /sales/:id would return, handed back with the save so the
+   * till can print without asking again. Null whenever it cannot be read: the
+   * till then fetches it as before, and the sale stands either way.
+   */
+  async receiptForSavedSale(req, saleData) {
+    try {
+      const saleId = saleData && (saleData._id || saleData.sales_id);
+      if (!saleId || !this.checkPermission('sales', 'read', req.user)) return null;
+      const result = await salesService.getLegacySaleDetails(String(saleId), {
+        SaleModel: this.model || Sale,
+      });
+      if (!result || result.status !== true || result.data == null) return null;
+      await require('../services/sale-staff').attach(
+        currentConnection(mongoose.connection).db,
+        BaseModel.license,
+        result.data
+      );
+      return result.data;
+    } catch (e) {
+      console.error('[receipt] not returned with the sale:', e && e.message);
+      return null;
     }
   }
 

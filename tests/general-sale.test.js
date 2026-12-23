@@ -193,3 +193,24 @@ test('charging waits for a product that is still loading', async () => {
     assert.deepEqual(seen.charged, ['cash']);
     dom.window.close();
 });
+
+test('a 1 / 2 charge skips the payment-method request once the screen has fetched them', () => {
+    const { dom, w, sales } = setup();
+    const quick = sales.quickPay;
+    let calls = 0;
+    w.PosnicPro.local.get = () => 'branch-1';
+    w.PosnicPro.get = (url, ok) => { calls += 1; assert.equal(url, 'setting/getPaymentAll'); ok({ type: 'success', data: [{ payment_value: 'Tarjeta' }] }); };
+    quick._pending = { kind: 'cash', at: Date.now() };
+    assert.equal(quick.methodsKnown(), false, 'nothing fetched yet: the tender must ask');
+    quick.warm();
+    assert.equal(quick.methodsKnown(), true);
+    assert.equal(w.PosnicPro.configPaymentType[0].payment_value, 'Tarjeta');
+    quick.warm();
+    assert.equal(calls, 1, 'the focus hook runs many times per sale');
+    w.PosnicPro.local.get = () => 'branch-2';
+    assert.equal(quick.methodsKnown(), false, 'another branch has its own methods');
+    quick._pending = null;
+    w.PosnicPro.local.get = () => 'branch-1';
+    assert.equal(quick.methodsKnown(), false, 'opening the tender by hand still asks');
+    dom.window.close();
+});

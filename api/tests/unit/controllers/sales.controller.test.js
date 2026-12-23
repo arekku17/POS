@@ -473,6 +473,26 @@ describe('SalesController', () => {
       );
     });
 
+    test('hands the receipt back with the sale only when the till asks for it', async () => {
+      const asked = mockRes();
+      await ctrl.create(mockReq({ body: { items: [], with_receipt: true } }), asked, mockNext());
+      expect(salesService.processSale.mock.calls[0][0]).not.toHaveProperty('with_receipt');
+      expect(asked.json.mock.calls[0][0].data.receipt).toMatchObject({ _id: VALID_ID });
+
+      salesService.processSale.mockResolvedValue({ status: true, data: { _id: VALID_ID } });
+      const plain = mockRes();
+      await ctrl.create(mockReq({ body: { items: [] } }), plain, mockNext());
+      expect(plain.json.mock.calls[0][0].data).not.toHaveProperty('receipt');
+    });
+
+    test('a receipt that cannot be read never fails a saved sale', async () => {
+      salesService.getLegacySaleDetails.mockRejectedValue(new Error('db away'));
+      const res = mockRes();
+      await ctrl.create(mockReq({ body: { items: [], with_receipt: true } }), res, mockNext());
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json.mock.calls[0][0].data).not.toHaveProperty('receipt');
+    });
+
     test('400 when service status false', async () => {
       salesService.processSale.mockResolvedValue({
         status: false,

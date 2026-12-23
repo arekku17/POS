@@ -97,6 +97,7 @@
         $('#eolo_printer_status').text(!on
             ? t('lang_eolo_printer_off', 'Off')
             : (ready() ? t('lang_eolo_printer_ok', 'Ready') + ' · ' : '') + 'localhost:' + port());
+        $('#eolo_printer_status').attr('title', lastTicket).append(lastTicket ? $('<div class="small text-muted">').text(lastTicket) : '');
         $('#eolo_printer_dot').css('background', ready() ? '#2e7d32' : '#9e9e9e');
     }
 
@@ -154,18 +155,36 @@
         return next();
     }
 
+    /* Where the last 1 / 2 charge spent its time, shown in the printer menu:
+       a slow ticket is either the server, this computer or the printer. */
+    var lastTicket = '';
+    function note(times, drawn) {
+        var s = function (from, to) { return (Math.max(0, to - from) / 1000).toFixed(1) + ' s'; };
+        lastTicket = t('lang_eolo_printer_last_ticket', 'Last ticket') + ': ' +
+            t('lang_eolo_printer_step_save', 'save') + ' ' + s(times.key, times.saved) + ' · ' +
+            t('lang_eolo_printer_step_draw', 'draw') + ' ' + s(times.saved, drawn) + ' · ' +
+            t('lang_eolo_printer_step_print', 'printer') + ' ' + s(drawn, Date.now());
+        refresh();
+    }
+
     /* Draw receipt-designer HTML to a PNG at the head's width and print it. */
     function printHtml(html) {
         var bt = PosnicPro.bluetoothPrinter;
         if (!bt || !bt.renderImage) return Promise.reject(new Error('EoloPrinter: renderer not loaded'));
+        var times = PosnicPro.ticketTimes;
+        PosnicPro.ticketTimes = null;
         return bt.renderImage(html, paper()).then(function (dataUrl) {
+            var drawn = Date.now();
             return send([
                 'InitializePrinter()',
                 'AlignCenter()',
                 { cmd: 'ImageBase64', args: [dataUrl.replace(/^data:image\/\w+;base64,/, '')] },
                 'NewLines(4)',
                 'PartialPaperCut()'
-            ]);
+            ]).then(function (body) {
+                if (times && times.saved) note(times, drawn);
+                return body;
+            });
         });
     }
 

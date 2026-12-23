@@ -477,13 +477,19 @@ const processSale = async (
     const itemsale = [];
     const total_available_qty_map = {}; // To track simulated deductions within this batch
 
+    // Read the products of the bill together: one database round trip, not one
+    // per line. The loop below still judges the lines in order.
+    const lineProducts = await Promise.all(
+      items.map((item) => itemRepository.findItemById(item.item_id))
+    );
+
     // Iterate Items (Validation + Calc)
-    for (const item of items) {
+    for (const [lineIndex, item] of items.entries()) {
       const itemQuantity = parseFloat(item.item_quantity);
       const itemId = item.item_id;
 
       // Fetch Item from DB via repository
-      const document = await itemRepository.findItemById(itemId);
+      const document = lineProducts[lineIndex];
 
       if (!document) {
         return {
@@ -1556,10 +1562,18 @@ const processSale = async (
     }
 
     // Inventory Verification BEFORE Insert (PHP lines 653-690)
+    // One read of the products serves this check and the reservation below. The
+    // reservation itself is atomic, so it never relies on this copy's stock.
+    const stockProducts = new Map();
     if (id === '' && !extensionStock) {
+      await Promise.all(
+        [...new Set(items.map((item) => item.item_id))].map(async (itemId) => {
+          stockProducts.set(itemId, await itemRepository.findItemById(itemId));
+        })
+      );
       const insufficientItems = [];
       for (const item of items) {
-        const doc = await itemRepository.findItemById(item.item_id);
+        const doc = stockProducts.get(item.item_id);
         if (doc && doc.track_inventory && !doc.negative_stock) {
           const requiredStock = require('../helpers/selling-units').stockQuantity(
             itemsale.find((line) => orderLine.key(line) === orderLine.key(item)),
@@ -1588,7 +1602,7 @@ const processSale = async (
     if (id === '' && !extensionStock) {
       const stockRequests = new Map();
       for (const item of items) {
-        const doc = await itemRepository.findItemById(item.item_id);
+        const doc = stockProducts.get(item.item_id);
         const qty = require('../helpers/selling-units').stockQuantity(
           itemsale.find((line) => orderLine.key(line) === orderLine.key(item)),
           item.item_quantity
@@ -1824,7 +1838,14 @@ const processSale = async (
       // ADD
 
       for (const item of items) {
-        const doc = await itemRepository.findItemById(item.item_id);
+        // Only stock that this loop itself moves needs a fresh balance: a
+        // reserved product carries its own, an untracked one has none.
+        const known = stockProducts.get(item.item_id);
+        const settled =
+          known &&
+          (stockReservations.has(String(known._id)) ||
+            !(known.track_inventory === true || known.track_inventory === 'true'));
+        const doc = settled ? known : await itemRepository.findItemById(item.item_id);
         if (!doc) continue;
 
         const qty = require('../helpers/selling-units').stockQuantity(
