@@ -993,7 +993,9 @@ describe('DashboardModel — getSalesChartModel()', () => {
 
   test('a custom single past day is hourly with every hour filled', async () => {
     dm.timeZone = 'America/Mexico_City';
-    const col = makeCollection({ aggregate: makeAggregateMock([{ _id: 22, amount: 40, count: 1 }]) });
+    const col = makeCollection({
+      aggregate: makeAggregateMock([{ _id: 22, amount: 40, count: 1 }]),
+    });
     jest.spyOn(dm, 'getCollection').mockResolvedValue(col);
     const now = new Date('2026-12-17T20:30:00Z');
     const r = await dm.getSalesChartModel(
@@ -1014,5 +1016,48 @@ describe('DashboardModel — getSalesChartModel()', () => {
     jest.spyOn(dm, 'getCollection').mockRejectedValue(new Error('DB down'));
     const r = await dm.getSalesChartModel({ filter: 'day' });
     expect(r.status).toBe(false);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Total Sales and its charts leave out unpaid sales
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('DashboardModel — unpaid sales', () => {
+  const range = { starting_date: '2026-01-01', ending_date: '2026-01-31', filter: 'month' };
+  const { collectedSales } = require('../../../src/helpers/reportable-sales');
+  const firstMatch = (col) => col.aggregate.mock.calls[0][0][0].$match;
+
+  test('Total Sales and the sales chart use the same paid-sales rule', async () => {
+    const totals = makeCollection();
+    jest.spyOn(dm, 'getCollection').mockResolvedValue(totals);
+    await dm.getDashboardTotalAmountsModel(range);
+    expect(firstMatch(totals)).toMatchObject(collectedSales());
+    expect(totals.countDocuments.mock.calls[0][0]).toMatchObject(collectedSales());
+
+    const chart = makeCollection();
+    dm.getCollection.mockResolvedValue(chart);
+    await dm.getSalesChartModel(range);
+    expect(firstMatch(chart)).toMatchObject(collectedSales());
+  });
+
+  // Reads the two $nor clauses the way MongoDB does.
+  const isUnpaid = (sale) =>
+    collectedSales().$nor.some(
+      ({ payment_status: s, ...amounts }) =>
+        new RegExp(s.$regex, s.$options).test(sale.payment_status || '') &&
+        Object.keys(amounts).every((field) => !(sale[field] > 0))
+    );
+
+  test.each([
+    [{ payment_status: 'Unpaid', paid_amount: 0 }, true],
+    [{ payment_status: 'unpaid' }, true],
+    [{ payment_status: 'Pending' }, true],
+    [{ payment_status: 'Partialy Paid', paid_amount: 0, partial_balance: 0 }, true],
+    [{ payment_status: 'Partialy Paid', partial_balance: 50 }, false],
+    [{ payment_status: 'pending', paid_amount: 50 }, false],
+    [{ payment_status: 'Paid', paid_amount: 0 }, false],
+    [{}, false],
+  ])('%j unpaid: %s', (sale, expected) => {
+    expect(isUnpaid(sale)).toBe(expected);
   });
 });

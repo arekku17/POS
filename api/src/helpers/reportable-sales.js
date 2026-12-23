@@ -22,6 +22,30 @@ function reportableSales(processes = GRAPH_ALLOWED_SALE_PROCESSES) {
   };
 }
 
+/**
+ * reportableSales() without the sales nobody has paid yet, for the dashboard's
+ * Total Sales. "Unpaid" means what the sales history labels Unpaid: the status
+ * itself, or a pending/partial sale on which no money was recorded. A part-paid
+ * sale still counts. $nor sits beside the $and, so neither overwrites the other.
+ */
+function collectedSales(processes) {
+  const nothing = { $not: { $gt: 0 } };
+  return {
+    ...reportableSales(processes),
+    $nor: [
+      { payment_status: { $regex: '^\\s*unpaid\\s*$', $options: 'i' } },
+      {
+        payment_status: {
+          $regex: '^\\s*(pending|partial|partially_paid|partialy paid)\\s*$',
+          $options: 'i',
+        },
+        paid_amount: nothing,
+        partial_balance: nothing,
+      },
+    ],
+  };
+}
+
 // The saved payable total is authoritative. Older item-total snapshots can
 // be absent or stale after editing a KOT. Preserve zero and use legacy aliases
 // only when the canonical bill total is absent.
@@ -83,4 +107,10 @@ function reportSaleTax() {
   };
 }
 
-module.exports = { reportableSales, reportSaleTotal, reportSaleTax, remainingSaleTotal };
+module.exports = {
+  reportableSales,
+  collectedSales,
+  reportSaleTotal,
+  reportSaleTax,
+  remainingSaleTotal,
+};

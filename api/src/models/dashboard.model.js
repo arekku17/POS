@@ -1,4 +1,9 @@
-const { reportableSales, reportSaleTotal, reportSaleTax } = require('../helpers/reportable-sales');
+const {
+  reportableSales,
+  collectedSales,
+  reportSaleTotal,
+  reportSaleTax,
+} = require('../helpers/reportable-sales');
 const BaseModel = require('./base.model');
 const zonedDay = require('../utils/zoned-day');
 const { ObjectId } = require('mongodb');
@@ -833,8 +838,8 @@ class DashboardModel extends BaseModel {
    * at the current hour). A period of several days is split by day, with days
    * that had no sale shown as 0 rather than skipped, and also comes with
    * hourly_avg: the average sales for each hour of the day across those days.
-   * Amounts use the same sale total and reportable-sales rule as the Total
-   * Sales KPI, so the charts and the headline figure always agree.
+   * Amounts use the same sale total and rule as the Total Sales KPI (unpaid
+   * sales left out), so the charts and the headline figure always agree.
    */
   async getSalesChartModel(data, now = new Date()) {
     try {
@@ -849,7 +854,7 @@ class DashboardModel extends BaseModel {
       const singleDay = startDay === endDay;
       const match = this.getContextMatch({
         date: { $gte: from, $lte: to },
-        ...reportableSales(),
+        ...collectedSales(),
       });
       const sales = await this.getCollection('sales');
       const grouped = (bucket) =>
@@ -1127,10 +1132,10 @@ class DashboardModel extends BaseModel {
         $lte: new Date(toTimestamp || Date.now()),
       };
 
-      // Conditions matching PHP
+      // Total Sales leaves out sales that have not been paid (owner's request).
       const condition = this.getContextMatch({
         date: dateRange,
-        ...reportableSales(),
+        ...collectedSales(),
       });
 
       const purchasecondition = this.getContextMatch({
