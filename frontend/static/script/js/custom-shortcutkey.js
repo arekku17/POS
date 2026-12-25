@@ -22,6 +22,8 @@ $(document).ready(function () {
     // bare letters continue to type normally, and dialogs stay protected.
     var originalStopCallback = Mousetrap.stopCallback;
     Mousetrap.stopCallback = function (event, element, combo, sequence) {
+        // Every key bound here opens another page.
+        if (PosnicPro.saleFullScreen && PosnicPro.saleFullScreen.active()) return true;
         if ((event.ctrlKey || event.metaKey) &&
             /^(?:ctrl|meta)\+(?:shift\+)?(?:[1-9]|d|g)$/.test(combo) &&
             !document.querySelector('.modal.show, .select2-container--open')) return false;

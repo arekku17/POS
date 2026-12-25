@@ -253,6 +253,8 @@ $(document).ready(function () {
     }
 
     function parseHash(newHash, oldHash) {
+        // Full screen sale: nothing else opens until it is switched off.
+        if (PosnicPro.saleFullScreen && PosnicPro.saleFullScreen.guard(newHash, currentHash)) { return; }
         currentHash = newHash;
         crossroads.parse(newHash);
         /*

@@ -619,6 +619,12 @@
                     for (var i = 0; i < menus.length; i++) {
                         if (menus[i].offsetHeight > 0) { return true; }
                     }
+                    /* Full screen sale (sale-full-screen.js) has no menu to
+                       measure: there the sale itself is what gets painted. */
+                    var sale = document.getElementById('sales_new');
+                    if (sale && document.documentElement.classList.contains('sale-full-screen')) {
+                        return sale.offsetHeight > 0;
+                    }
                     return false;
                 }
 

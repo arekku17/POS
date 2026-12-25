@@ -5412,8 +5412,10 @@ PosnicPro.sales.editSale = {
                             // Normal Edit Sale (opened from Sales History): once payment is
                             // updated successfully, return the user to the Sales History
                             // list instead of leaving them on the tender screen.
+                            // Full screen sale has no list: it goes on with the next
+                            // sale, or a paid parked sale would stay in the cart.
                             if (typeof hasher !== 'undefined') {
-                                hasher.setHash('sales');
+                                hasher.setHash(PosnicPro.saleFullScreen && PosnicPro.saleFullScreen.active() ? 'sales/new' : 'sales');
                             } else {
                                 window.location.hash = '#/sales';
                             }
@@ -8002,7 +8004,8 @@ PosnicPro.sales.itemsMenu = {
         $("<div class='loadingSpinner'></div>").appendTo(loader);
         PosnicPro.sales.categoryTabs.activeId = categoryId;
         PosnicPro.sales.loadSalesTilePage(offset, categoryId, function (response) {
-            loader.find(".loadingSpinner:first").remove();
+            // All of them: a load this one replaced never answers for its own.
+            loader.find(".loadingSpinner").remove();
             if (response.type === 'success') {
                 var getItemdata = response.data;
                 /* The panel lives on <body>, so removing the grid does not take
@@ -12453,7 +12456,7 @@ PosnicPro.sales.saleKeys = {
         if (!self._listening(document.activeElement)) { return; }
         if (/^1+$/.test(typed) && typed.length < 4) { PosnicPro.sales.quickPay.chargeCart('cash'); return; }
         if (/^2+$/.test(typed) && typed.length < 4) { PosnicPro.sales.quickPay.chargeCart('card'); return; }
-        if (typed.length === 1) { if (window.Mousetrap) { window.Mousetrap.trigger(typed); } return; }
+        if (typed.length === 1) { if (window.Mousetrap && !(PosnicPro.saleFullScreen && PosnicPro.saleFullScreen.active())) { window.Mousetrap.trigger(typed); } return; }
         // a scanner set up without the closing Enter
         if (typed.length >= 6) { PosnicPro.sales.addByBarcode(typed); }
     },

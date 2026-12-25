@@ -7871,8 +7871,15 @@ tr.s-doc-purchase-row:hover td { background: rgba(9, 105, 218, 0.05); }
 #sales_new .sale-header-actions:empty { display:none; }
 #sales_new .sale-header-actions .btn { min-height:44px; padding:8px 12px; margin:0; white-space:normal; }
 /* The search row sits 10px higher than its place, so a tall button would touch it. */
-@media(min-width:768px) { #sales_new .sale-header-actions #sale_go_register { min-height:34px; padding:5px 12px; margin-bottom:8px; } }
+@media(min-width:768px) { #sales_new .sale-header-actions :is(#sale_go_register,#sale_full_screen_enter,#sale_full_screen_exit) { min-height:34px; padding:5px 12px; margin-bottom:8px; } }
 #sales_new .sale-header-time { margin-inline-start:auto; }
+/* Nueva venta on the whole screen: only the sale and the button to leave. */
+html:not(.sale-full-screen) #sale_full_screen_exit { display:none; }
+html.sale-full-screen :is(.leftbar,.topbar,.topbar-mobile,.footer,#sale_full_screen_enter,#sale_go_register,.demo-data-bar) { display:none !important; }
+html.sale-full-screen #sales_new .page-title { display:none; }
+html.sale-full-screen .rightbar { margin-left:0 !important; }
+/* The room the fixed header needed. */
+html.sale-full-screen #sales_new > #containerbar > .breadcrumbbar { margin-top:8px !important; }
 #billing_outlet_context:has(#billing_outlet_label:not(:empty)), #billing_outlet_context:has(#billing_outlet_charge:not(:empty)) { margin-bottom:8px; }
 @media(max-width:575px) { #sales_new .sale-header { gap:8px; } #sales_new .sale-header-main { gap:8px; } #sales_new .sale-header-actions { gap:6px; } }
 /* Item languages: an expandable workspace, not an enable/disable switch. */

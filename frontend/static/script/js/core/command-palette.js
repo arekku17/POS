@@ -9,7 +9,7 @@
 
   /* name, hash, acl [module, perm], keywords for matching */
   var PAGES = [
-    ['New Sale', 'sales/new', ['sales', 'write'], 'bill billing pos sell tender'],
+    ['New Sale', 'sales/new', ['sales', 'write'], 'bill billing pos sell tender full screen fullscreen pantalla completa'],
     ['Sales History', 'sales', ['sales', 'read'], 'invoices orders list my sales sold by cashier payment filter'],
     ['Sales Report', 'salereport', ['report', 'read'], 'graph analytics'],
     ['Items', 'items', ['item', 'read'], 'products stock inventory'],
@@ -815,7 +815,7 @@
   }
   let session = 0;
   function open() {
-    if (PosnicPro.lockScreen?.isOpen()) return;
+    if (PosnicPro.lockScreen?.isOpen() || PosnicPro.saleFullScreen?.active()) return;
     ensureDom();
     if (opened) return;
     if (scope() !== searchScope) resetSession();
