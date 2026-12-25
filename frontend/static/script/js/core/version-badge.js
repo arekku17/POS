@@ -176,22 +176,15 @@
         },
 
         paint: function () {
-            var host = document.getElementById('posnic_version_line');
             var lite = document.getElementById('posnic_version_login');
-            if (!host && !lite) { return; }
-
-            PosnicPro.versionBadge.read(!!host).then(function (v) {
-                if (!v.app && !v.server && !v.page) { return; }
-                var headline = PosnicPro.versionBadge.headline(v);
-                if (lite) {
+            if (lite) {
+                PosnicPro.versionBadge.read(false).then(function (v) {
+                    if (!v.app && !v.server && !v.page) { return; }
+                    var headline = PosnicPro.versionBadge.headline(v);
                     lite.textContent = v.page ? (headline + ' · ' + v.page) : headline;
                     lite.setAttribute('title', PosnicPro.versionBadge.line(v));
-                }
-                if (host) {
-                    host.textContent = headline;
-                    host.hidden = false;
-                }
-            });
+                });
+            }
 
             var dialog = document.getElementById('posnic_about_dialog');
             if (!dialog || !window.jQuery) { return; }

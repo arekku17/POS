@@ -1,7 +1,5 @@
 // Scoped wording workspace: shared controls elsewhere keep their existing styling.
 #wording-editor {
-  max-width: 1120px;
-  margin: 0 auto;
   padding: 8px 0 16px;
   .wording-profile-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin: 16px 0 !important; padding: 14px 16px; border: 1px solid #dce3ed; border-radius: 12px; background: #f7f9fc; }
   .wording-profile-bar > div, .wording-profile-bar > label { margin-bottom: 0; min-width: 0; }

@@ -111,8 +111,10 @@ code {
   transition: all 0.3s ease;
 }
 .contentbar{
-    padding: 30px;
-    margin-bottom: 30px;
+    padding: 30px 30px 16px;
+    margin-bottom: 0;
+    /* The split view has its own border, so its gap is outside it. */
+    &.master-detail { margin-bottom: 16px; }
 }
 .footerbar {
   position: absolute;

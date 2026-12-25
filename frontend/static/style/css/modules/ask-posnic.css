@@ -3,7 +3,7 @@
 /* This page has no breadcrumb bar to clear the fixed application header. */
 #askposnic { padding-top: 94px; }
 #askposnic .contentbar { padding: 24px 32px; }
-.ask-workspace { max-width: 1180px; margin: 0 auto; min-width: 0; }
+.ask-workspace { min-width: 0; }
 .ask-workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
 .ask-workspace-title { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 #askposnic .page-title { font-size: 23px; font-weight: 650; }

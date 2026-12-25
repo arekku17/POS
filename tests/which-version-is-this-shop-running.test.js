@@ -56,7 +56,7 @@ async function run(t, opts = {}) {
   await settled();
   const node = (id) => window.document.getElementById(id);
   const open = async () => {
-    window.document.querySelector('.posnic-about-link').click();
+    window.PosnicPro.versionBadge.show();
     await settled();
   };
   return { window, $, node, open, asked, copied, fallbackCopies };
@@ -64,9 +64,8 @@ async function run(t, opts = {}) {
 
 test('desktop details distinguish the installed app, page and server versions', async (t) => {
   const { node, open } = await run(t, { appVersion: '1.6.1', serverVersion: '1.7.0' });
-  assert.equal(node('posnic_version_line').textContent, 'Posnic 1.6.1');
-  assert.equal(node('posnic_version_line').hidden, false);
   await open();
+  assert.equal(node('posnic_about_version').textContent, 'Posnic 1.6.1');
   assert.equal(node('posnic_about_dialog').getAttribute('aria-modal'), 'true');
   assert.equal(node('posnic_about_mode').textContent, 'Desktop');
   assert.equal(node('posnic_about_app').textContent, '1.6.1');
@@ -87,7 +86,6 @@ test('browser details omit the desktop version without losing the server or page
 
 test('viewing details never copies; only Copy details does, with written confirmation', async (t) => {
   const { node, open, copied, $ } = await run(t, { appVersion: '1.6.1', serverVersion: '1.7.0' });
-  node('posnic_version_line').click();
   await open();
   assert.deepEqual(copied, []);
   assert.equal(node('posnic_about_copy_status').textContent, '');
@@ -132,9 +130,8 @@ test('an unavailable server still leaves the known page build available', async 
   assert.equal(node('posnic_about_copy').disabled, false);
 });
 
-test('unavailable versions do not show a misleading footer version or enable copying', async (t) => {
+test('unavailable versions are said to be unavailable and cannot be copied', async (t) => {
   const { node, open } = await run(t, { scripts: ['script/dashboard.js'], serverVersion: null });
-  assert.equal(node('posnic_version_line').hidden, true);
   await open();
   assert.equal(node('posnic_about_server').textContent, 'Unavailable');
   assert.equal(node('posnic_about_page').textContent, 'Unavailable');
@@ -178,7 +175,7 @@ test('the API tells a signed-in caller which build answered', () => {
     'the version is published to callers who have not signed in');
 });
 
-test('the About window can be opened without knowing about the Alt key', async (t) => {
+test('the About window can be opened without knowing about the Alt key', () => {
   /*
    * It already held the version, the platform and the cloud this till
    * syncs with. What it did not have was a route: Help > About lives on a
@@ -192,10 +189,9 @@ test('the About window can be opened without knowing about the Alt key', async (
   assert.match(body, /case 'about': openAboutWindow\(\); break;/,
     'About cannot be opened from inside the app');
 
-  const about = new JSDOM(ABOUT);
-  t.after(() => about.window.close());
-  assert.ok(about.window.document.querySelector('[data-target="#posnic_about_dialog"]'),
-    'About must remain reachable from the app footer');
+  const palette = fs.readFileSync(path.join(ROOT, 'frontend/static/script/js/core/command-palette.js'), 'utf8');
+  assert.match(palette, /name: 'About Posnic'[\s\S]{0,300}versionBadge\.show\(\)/,
+    'About must remain reachable from the header search');
 });
 
 test('the badge rides both bundles, or it is on neither page', () => {
@@ -206,13 +202,13 @@ test('the badge rides both bundles, or it is on neither page', () => {
   }
 });
 
-test('version details are reachable from the footer, outside the account menu', () => {
+test('no page carries a footer row; version details stay out of the account menu', () => {
   const header = fs.readFileSync(path.join(ROOT, 'frontend/layouts/header.html'), 'utf8');
   const dash = fs.readFileSync(path.join(ROOT, 'frontend/dashboard.html'), 'utf8');
   const login = fs.readFileSync(path.join(ROOT, 'frontend/login.html'), 'utf8');
   assert.doesNotMatch(header, /posnic_version_line|posnic-version-copied/);
   assert.match(dash, /layouts\/about\.html/);
-  assert.match(ABOUT, /data-target="#posnic_about_dialog"/);
+  assert.doesNotMatch(ABOUT, /<footer|posnic_version_line/);
   assert.match(login, /id="posnic_version_login"/);
 });
 

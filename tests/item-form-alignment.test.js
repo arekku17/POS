@@ -652,13 +652,13 @@ test('no per-field width caps remain on More', () => {
 /*
  * One width for the whole form.
  *
- * The 1140px cap used to sit on the More tab alone, so that pane stopped there
- * while the others - and the save bar below them - ran to the full column
- * width. That is why the bar overhung the Next button and the cards.
+ * A 1140px cap once sat on the More tab alone, so that pane stopped there while
+ * the others - and the save bar below them - ran on. The tab box now sets the
+ * width for all of them, and it is the full page.
  */
-test('the tab box caps every pane and the save bar together', () => {
+test('the tab box sets one full width for every pane and the save bar', () => {
   const box = cssRule('#items_new #item_form_tabs_content');
-  assert.match(box, /max-width:\s*1140px/, 'the shared cap is gone - panes can drift apart again');
+  assert.match(box, /max-width:\s*none/, 'the form uses the full page width');
   assert.match(box, /margin-left:\s*0/, 'the form must stay left-aligned, not centred');
   assert.ok(
     !/#items_new #item_tab_more\s*\{[^}]*max-width/.test(css),

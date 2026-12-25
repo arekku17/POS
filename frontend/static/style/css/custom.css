@@ -3635,14 +3635,12 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
 #items_new #item_tab_main,
 #items_new #item_tab_details,
 /* ONE edge for the whole form.
-   This cap used to sit on the More tab alone, so that pane stopped at 1140px
-   while the others - and the save bar below them - ran to the full column
-   width. That is why the bar overhung the Next button and the cards (owner:
-   "save bar dont go beyond Next details button. this width also limit").
-   On the tab-content box it governs every pane and the bar together, so they
-   cannot drift apart again. */
-#items_new #item_form_tabs_content { max-width: 1140px; margin-left: 0; margin-right: auto; }
-#items_new #item_form_tabs { max-width: 1140px; }
+   A width cap on the More tab alone once made that pane stop short of the
+   others and of the save bar below them. The width is set here, on the
+   tab-content box, so it governs every pane and the bar together. The form
+   uses the full page width. */
+#items_new #item_form_tabs_content { max-width: none; margin-left: 0; margin-right: auto; }
+#items_new #item_form_tabs { max-width: none; }
 
 /* Short values get a sane field width; long-form keeps the room it needs. */
 #items_new #items_brand,
