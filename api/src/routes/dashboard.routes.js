@@ -4,6 +4,7 @@ const dashboardController = require('../controllers/dashboard.controller');
 const { protect } = require('../middleware/auth');
 const {
   validateDashboardFilter,
+  validateOverviewFilter,
   handleValidationErrors,
 } = require('../middleware/dashboard.validation');
 
@@ -63,7 +64,7 @@ router.get(
 );
 router.get(
   '/getOverview',
-  validateDashboardFilter,
+  validateOverviewFilter,
   handleValidationErrors,
   bindController(dashboardController.getOverview)
 );

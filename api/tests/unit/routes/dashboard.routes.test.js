@@ -18,6 +18,7 @@ jest.mock('../../../src/controllers/dashboard.controller', () => ({
 jest.mock('../../../src/middleware/auth', () => ({ protect: jest.fn((req, res, next) => next()) }));
 jest.mock('../../../src/middleware/dashboard.validation', () => ({
   validateDashboardFilter: [],
+  validateOverviewFilter: [],
   handleValidationErrors: jest.fn((req, res, next) => next()),
 }));
 
