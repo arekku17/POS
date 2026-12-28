@@ -4005,6 +4005,7 @@ PosnicPro = {
             $('.field').css({ 'background-color': '#fff', 'color': '#4EB5E6' });
         });
         $(".commonDate").val(currentDateTimeCentralTimeZone);
+        if (PosnicPro.saleDate) { PosnicPro.saleDate.clockSet(currentDateTimeCentralTimeZone); }
     },
 
     okButtonClickListener: function () {

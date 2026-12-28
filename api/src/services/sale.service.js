@@ -350,6 +350,7 @@ const processSale = async (
     const customerRepository = new CustomerRepository();
     const registerRepository = new RegisterRepository();
 
+    let registerOpenedAt = null;
     if (data.register_id) {
       const registerSession = await registerRepository.validateSessionOwner(
         data.register_id,
@@ -366,6 +367,7 @@ const processSale = async (
             'This cash register session is locked by another user or device.',
         };
       }
+      registerOpenedAt = registerSession.data?.register_opendate || null;
     }
 
     // 3. Process Items & Calculations
@@ -955,6 +957,18 @@ const processSale = async (
       data.date,
       context.branchSettings?.time_zone
     );
+
+    // A sale the cashier dated before this register was opened: its money went
+    // into an earlier drawer, so this session must not be told to expect it.
+    // A bill this session already lists stays where it is.
+    if (
+      registerOpenedAt &&
+      String(data.past_sale) === 'true' &&
+      mongo_date < new Date(registerOpenedAt) &&
+      String(existingSale?.cashregister_id || '') !== String(data.register_id)
+    ) {
+      data = { ...data, register_id: '' };
+    }
 
     // Cancelled Items (Remaining in oldItemsData)
     if (id !== '' && Object.keys(oldItemsData).length > 0) {

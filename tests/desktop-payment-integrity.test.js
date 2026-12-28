@@ -13,7 +13,7 @@ function setup(status = 'Unpaid', payments = { Upi: 250 }) {
   win.$ = win.jQuery = $;
   win.PosnicTaxEngine = require('../frontend/static/script/js/core/tax-engine');
   win.setTimeout = (fn) => fn();
-  win.PosnicPro = { local: { get: () => 'Rs.' }, configPaymentType: [{ payment_value: 'Upi' }], alert: (_type, message) => { win.lastError = message; }, sales: {
+  win.PosnicPro = { saleDate: { open: () => {}, clear: () => { win.saleDateCleared = true; } }, local: { get: () => 'Rs.' }, configPaymentType: [{ payment_value: 'Upi' }], alert: (_type, message) => { win.lastError = message; }, sales: {
     extraDiscount: { sale_new_tot: 262.5 }, EditRecentSaleParams: { sales_total: 262.5, payment_status: status, multi_payment: payments }, paymentOnlyMode: true
   } };
   for (const name of ['sub', 'paymentMethodEnabled', 'showPaymentMode', 'showMultiPaymentMode', 'getPaymentObject', 'payableCap', 'initPaymentValidation', 'openTenderModel']) {
@@ -426,6 +426,7 @@ test('successful-sale reset clears charges before the next customer is billed', 
   assert.equal($('#sale_charges_list').text(),'');
   assert.equal($('#sale_charge_entry').length,0);
   assert.equal(sales._chargeTaxShown,false);
+  assert.equal(win.saleDateCleared,true);
   sales.paymentOnlyMode=false;
   $('#sales_new_items_table tbody').empty();
   sales.addSalesLineItems({id:'next',name:'Next customer item',selling_price:100,company_price:0,

@@ -9,7 +9,7 @@
 
   /* name, hash, acl [module, perm], keywords for matching */
   var PAGES = [
-    ['New Sale', 'sales/new', ['sales', 'write'], 'bill billing pos sell tender full screen fullscreen pantalla completa'],
+    ['New Sale', 'sales/new', ['sales', 'write'], 'bill billing pos sell tender full screen fullscreen pantalla completa past sale date backdate fecha pasada venta pasada'],
     ['Sales History', 'sales', ['sales', 'read'], 'invoices orders list my sales sold by cashier payment filter'],
     ['Sales Report', 'salereport', ['report', 'read'], 'graph analytics'],
     ['Items', 'items', ['item', 'read'], 'products stock inventory'],

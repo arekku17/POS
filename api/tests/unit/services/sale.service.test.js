@@ -1594,6 +1594,45 @@ describe('SalesService', () => {
       );
     });
 
+    describe('a sale dated in the past', () => {
+      const openRegister = () =>
+        mockRegisterRepositoryInstance.validateSessionOwner.mockResolvedValue({
+          status: true,
+          data: { register_opendate: new Date('2026-12-28T15:00:00Z') },
+        });
+      const save = (extra) =>
+        salesService.processSale(
+          makeSaleData({ register_id: 'reg001', ...extra }),
+          '',
+          'Add',
+          makeContext()
+        );
+
+      test('from before the register was opened stays out of its cash', async () => {
+        openRegister();
+        const result = await save({ date: '2026-12-27T18:30:00Z', past_sale: 'true' });
+        expect(result.status).toBe(true);
+        expect(mockRegisterRepositoryInstance.addSaleRegisterEntry).not.toHaveBeenCalled();
+      });
+
+      test('from this session counts in it', async () => {
+        openRegister();
+        await save({ date: '2026-12-28T16:30:00Z', past_sale: 'true' });
+        expect(mockRegisterRepositoryInstance.addSaleRegisterEntry).toHaveBeenCalledWith(
+          expect.objectContaining({
+            registerId: 'reg001',
+            registerData: expect.objectContaining({ date: new Date('2026-12-28T16:30:00Z') }),
+          })
+        );
+      });
+
+      test('a clock that was merely behind does not move the sale out', async () => {
+        openRegister();
+        await save({ date: '2026-12-28T14:59:00Z' });
+        expect(mockRegisterRepositoryInstance.addSaleRegisterEntry).toHaveBeenCalled();
+      });
+    });
+
     test('skips register update when register_id not provided', async () => {
       await salesService.processSale(
         makeSaleData({ register_id: undefined }),

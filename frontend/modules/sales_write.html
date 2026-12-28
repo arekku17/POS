@@ -931,6 +931,18 @@
 
                                         </div>
                                     </div>
+                                    <!-- Outside payment-lockable: an unpaid sale can be dated too. -->
+                                    <div class="card-footer" id="sale_past_date_row" style="display:none;">
+                                        <label for="sale_past_date" class="mb-1"><lang class="lang_sale_date_optional">Date and time of the sale (optional)</lang></label>
+                                        <div class="input-group">
+                                            <input type="datetime-local" id="sale_past_date" class="form-control" aria-describedby="sale_past_date_hint sale_past_date_error">
+                                            <div class="input-group-append">
+                                                <button type="button" id="sale_past_date_clear" class="btn btn-outline-secondary" style="display:none;"><lang class="lang_clear_title">Clear</lang></button>
+                                            </div>
+                                        </div>
+                                        <small id="sale_past_date_hint" class="form-text text-muted"><lang class="lang_sale_date_hint">Leave it empty to use the current date and time.</lang></small>
+                                        <small id="sale_past_date_error" class="form-text text-danger" role="alert" style="display:none;"></small>
+                                    </div>
                                 </div>
                                 <div class="email-rightbar" id="newsalespage" style="display:none">
                                     <!--

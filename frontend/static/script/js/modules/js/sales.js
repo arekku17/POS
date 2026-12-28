@@ -198,6 +198,7 @@ PosnicPro.sales = {
         PosnicPro.sales.defaultCustomer = false;
         $('[data-toggle="tooltip"]').tooltip("hide");
         $('#sales_new_items_table tbody').html('');
+        PosnicPro.saleDate.clear();
 
         $('#time-format').removeClass('commonDate');
         $('#time-format').addClass('commonEditDate');
@@ -479,6 +480,7 @@ PosnicPro.sales = {
     showHold: function (id) {
         PosnicPro.kotorder.kotHideShow();
         // Payment state is set after the saved sale loads, not on a timer.
+        PosnicPro.saleDate.clear();
         PosnicPro.sales.defaultCustomer = false;
         $('[data-toggle="tooltip"]').tooltip("hide");
         $('#time-format').removeClass('commonDate');
@@ -2219,6 +2221,7 @@ PosnicPro.sales = {
         }
         $('#newsalespage').hide();
         PosnicPro.sales.saleDoneTimer.stop();
+        PosnicPro.saleDate.open();
         $('#tendered_subtotal').text($('#sales_new_subtotal').text());
         $('#tendered_discount').text($('#discount_sale_amount').text());
         $('#tendered_tax').text($('#tax').text());
@@ -4316,6 +4319,7 @@ PosnicPro.sales.addSale = {
     /*Save Sales Order*/
     cartOrderSubmit: function (payment) {
         if (!PosnicPro.sales.paymentOnlyMode && PosnicPro.sales.saleProcess !== 'KOT' && PosnicPro.saleExtensions?.dispatch('submit')) return false;
+        if (!PosnicPro.saleDate.check()) { return false; }
         // // ✅ Prevent duplicate submissions
         // if (PosnicPro.sales.submissionInProgress || $("#save_btn").prop('disabled') || $("#save_submit").hasClass('disabled')) {
         //     console.log('⚠️ Submission already in progress');
@@ -4534,7 +4538,7 @@ PosnicPro.sales.addSale = {
                     customer_gst_type: $('#sales_new_customer_gst_type').val(),
                     customer_gst_number: $('#sales_new_customer_gst_number').val(),
                     sales_total_company_price: TotalCompanyPrice,
-                    date: $('#time-format').val(),
+                    ...PosnicPro.saleDate.payload(),
                     tax: parseFloat(String($("#tax").text() || '').replace(/,/g, '')),
                     payment_descriptiondiscount: String($("#discount_sale_amount").text() || '').replace(/,/g, ''),
                     payment_mode: payment_mode_val,
@@ -4865,6 +4869,7 @@ PosnicPro.sales.addSale = {
 PosnicPro.sales.editSale = {
     cartOrderSubmit: function (payment) {
         var salesAction = (PosnicPro.sales.refundSaleAction === true) ? 'return' : 'edit';
+        if (!PosnicPro.saleDate.check()) { return false; }
 
         // Table mandatory when table options enabled (edit / exchange)
         var dineType = $('#sale_dine_type').val() || 'Dine-in';
@@ -5208,7 +5213,7 @@ PosnicPro.sales.editSale = {
             
             var dataEdit = {
                 sale_process: sale_process,
-                date: $('#time-format').val(),
+                ...PosnicPro.saleDate.payload(),
                 sales_sub_total: editSalesSubTotal,
                 sales_total: $("#grand_total").val(),
                 customer_id: $('#sales_new_customer_id').val(),
@@ -5571,7 +5576,7 @@ PosnicPro.sales.holdSale = {
                 customer_gst_type: $('#sales_new_customer_gst_type').val(),
                 customer_gst_number: $('#sales_new_customer_gst_number').val(),
                 sales_total_company_price: TotalCompanyPrice,
-                date: $('#time-format').val(),
+                ...PosnicPro.saleDate.payload(),
                 tax: parseFloat(String($("#tax").text() || '').replace(/,/g, '')),
                 discount: String($("#discount_sale_amount").text() || '').replace(/,/g, ''),
                 payment_mode: '',
@@ -7669,6 +7674,7 @@ PosnicPro.sales.setDefaults = function () {
     // Successful checkout calls this directly, without clear.cartItems.
     // A new customer's bill must not inherit the previous sale's charges.
     PosnicPro.sales.charges = [];
+    PosnicPro.saleDate.clear();
     PosnicPro.sales._chargeTaxShown = false;
     $('#sale_charges_list').empty();
     $('#sale_charge_entry').remove();
