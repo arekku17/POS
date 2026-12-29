@@ -173,3 +173,17 @@ test('a slow previous filter response cannot replace the newest history totals',
  callbacks[0]({data:{list:[],summary:{count:99,cancelled:0,currencies:[]}}});
  assert.match(x.$('#sales_history_summary').text(),/Sales2/);assert.doesNotMatch(x.$('#sales_history_summary').text(),/99/);x.close();
 });
+
+test('each sale describes its products and the seller column is gone', () => {
+ const x = setup(false, [{ _id: '1', sales_id: 'B-1', seller_name: 'Asha', number_of_items: 3, items: [
+  { item_name: 'T-shirt / M', item_quantity: 2 }, { item_name: 'Cap "A" <b>', item_quantity: 1 } ] }, { _id: '2', sales_id: 'B-2', items: [] }]);
+ try {
+  x.w.PosnicPro.sales.loadHistory(1);
+  const cells = x.$('td.sl-col-lines');
+  assert.equal(cells.eq(0).text(), '2\u00a0×\u00a0T-shirt / M, Cap "A" <b>');
+  assert.equal(cells.eq(0).find('.sl-lines').attr('title'), '2\u00a0×\u00a0T-shirt / M, Cap "A" <b>');
+  assert.equal(cells.eq(1).text(), '—');
+  assert.doesNotMatch(x.$('#sales_list_rows').text(), /Seller|Asha/);
+  assert.equal(x.$('#sales_list_rows th').length, x.$('#sales_list_rows tr').eq(1).find('td').length);
+ } finally { x.close(); }
+});

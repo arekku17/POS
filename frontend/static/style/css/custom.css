@@ -6218,6 +6218,18 @@ td.payable-total, td.pay_amount_total, td.discount-percentage-line-heigth { padd
 /* ==== Sales History master-detail (fifth page on the standard) ==== */
 #sales_split.master-detail { margin: 0 !important; }
 #sales_list_rows tr.sales-row:hover { background: var(--theme-table-row-hover, #eef3ff); }
+/* what was sold: two lines at most, the full list is in the tooltip and the bill */
+#sales_list_rows .sl-col-lines { min-width: 200px; }
+#sales_list_rows .sl-lines {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    max-width: 520px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.saleshist-split .sl-col-lines,
 .saleshist-split .sl-col-date,
 .saleshist-split .sl-col-items { display: none; }
 /* the bill toolbar carries five controls - tighter buttons keep it to

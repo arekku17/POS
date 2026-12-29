@@ -859,6 +859,14 @@ PosnicPro.sales = {
         if (!summary.currencies.length) chip(t('lang_total', 'Total'), (PosnicPro.local.get('currencySign') || '') + ' 0.00');
         if (summary.cancelled) chip(t('lang_cancelled', 'Cancelled'), summary.cancelled);
     },
+    /* What was sold, in one line: "2 × T-shirt / M, Cap". */
+    historyLines: function (sale) {
+        return (sale.items || []).map(function (line) {
+            var name = String((line && line.item_name) || '').trim();
+            var qty = Number(line && line.item_quantity) || 0;
+            return name && qty && qty !== 1 ? qty + '\u00a0×\u00a0' + name : name;
+        }).filter(Boolean).join(', ');
+    },
     loadHistory: function (page) {
         clearTimeout(PosnicPro.sales._orderFilterTimer);
         PosnicPro.sales.mountHistoryFilters();
@@ -907,12 +915,13 @@ PosnicPro.sales = {
                 $('#sales_list_paging').html('');
                 return;
             }
+            var escAttr = function (t) { return esc(t).replace(/"/g, '&quot;'); };
             var restaurant = PosnicPro.local.get('table_options') === 'enable';
             var cur = PosnicPro.local.get('currencySign');
             var historySort = PosnicPro.listSort.value('sales');
             var timeLabel = historySort === 'recent' ? PosnicPro.i18n.t('lang_order_created', 'Order created') : historySort === 'updated_desc' ? PosnicPro.i18n.t('lang_last_updated', 'Last updated') : PosnicPro.i18n.t('lang_sale_date_time', 'Sale date & time');
             var html = '<div class="table-responsive"><table class="table table-borderless">'
-                + '<thead><tr><th><lang class="lang_bill">Bill #</lang></th><th><lang class="lang_newcustomer_title">Customer</lang></th><th>' + esc(PosnicPro.i18n.t('lang_sale_seller', 'Seller')) + '</th><th class="sl-col-date">' + esc(timeLabel) + '</th>'
+                + '<thead><tr><th><lang class="lang_bill">Bill #</lang></th><th><lang class="lang_newcustomer_title">Customer</lang></th><th class="sl-col-lines"><lang class="lang_description_title">Description</lang></th><th class="sl-col-date">' + esc(timeLabel) + '</th>'
                 + (restaurant ? '<th><lang class="lang_table">Table</lang></th>' : '')
                 + '<th class="text-right sl-col-items"><lang class="lang_itemdetail_title">Items</lang></th><th class="text-right"><lang class="lang_total_title">Total</lang></th>'
                 + '<th class="text-center"><lang class="lang_userstatus">Status</lang></th></tr></thead><tbody>';
@@ -932,14 +941,12 @@ PosnicPro.sales = {
                     : unpaid
                         ? '<span class="rs-pill unpaid"><lang class="lang_unpaid">Unpaid</lang></span>'
                         : '<span class="rs-pill paid"><lang class="lang_paid">Paid</lang></span>';
+                var lines = self.historyLines(r);
                 html += '<tr class="md-row sales-row highlight-select' + (self._openDocId === String(r._id) ? ' is-active' : '') + '"'
                     + ' data-id="' + esc(r._id) + '" style="cursor:pointer;">'
                     + '<td>' + esc(r.sales_id) + '</td>'
                     + '<td>' + esc(r.customer_name || 'Walk-in') + '</td>'
-                    + '<td>' + esc(r.seller_name || r.sold_by || '—')
-                        + (r.cashier_name && r.seller_name && r.cashier_name !== r.seller_name
-                            ? '<br><small class="text-muted">' + esc(PosnicPro.i18n.t('lang_sale_charged_by', 'Charged by')) + ': ' + esc(r.cashier_name) + '</small>' : '')
-                        + '</td>'
+                    + '<td class="sl-col-lines"><div class="sl-lines" title="' + escAttr(lines) + '">' + esc(lines || '—') + '</div></td>'
                     + '<td class="sl-col-date">' + esc(historyTime ? PosnicPro.convertDate(historyTime) : '-') + '</td>'
                     + (restaurant ? '<td>' + esc(r.table_number || '-') + '</td>' : '')
                     + '<td class="text-right sl-col-items">' + esc(r.number_of_items != null ? r.number_of_items : (r.items || []).length) + '</td>'
