@@ -159,7 +159,7 @@ test('SALE-001 renders bounded, deterministic ESC/POS bytes for both roll widths
     assert.ok(!controls.includes('drawer'), 'a receipt must not pulse a drawer unless requested');
     assert.ok(lines.some((line) => line.includes('Counter Sample A')));
     assert.ok(lines.some((line) => line.includes('Counter Sample B')));
-    assert.ok(lines.some((line) => line.startsWith('TOTAL') && line.endsWith('47.50')));
+    assert.ok(lines.some((line) => line.startsWith('TOTAL') && line.endsWith('48')));
     for (const line of lines) {
       assert.ok(
         line.length <= COLUMNS[width],
@@ -238,7 +238,7 @@ test('VOID-001 client handler clears an unsaved basket without a network posting
   assert.deepStrictEqual(PosnicPro.sales.SaleTableLineItems, []);
   assert.strictEqual(PosnicPro.sales._orderRequestId, null, 'the next basket needs a fresh request identity');
   assert.strictEqual($('#sales_new_item_name').val(), '');
-  assert.strictEqual($('.tax-sales-line-total').html(), '0.00');
+  assert.strictEqual($('.tax-sales-line-total').html(), '0');
   assert.strictEqual($('#reset_modal').attr('data-modal-action'), 'hide');
   assert.strictEqual(dom.window.document.activeElement.id, 'sales_new_item_name');
   assert.strictEqual(calls.renderCharges, 1);

@@ -145,7 +145,7 @@
   const monetary = () => CaptainMoney.snapshot(plan || {});
   const money = n => CaptainMoney.format(CaptainMoney.fromMinor(Number(n || 0), monetary()), monetary());
   const cashMinor = () => { try { return CaptainMoney.toMinor(received || 0, monetary()); } catch { return NaN; } };
-  const receivedDefault = () => CaptainMoney.fromMinor(amount(), monetary()).toFixed(monetary().currencyDigits);
+  const receivedDefault = () => CaptainMoney.fromMinor(amount(), monetary()).toFixed(monetary().currencyDigits).replace(/\.0+$/, '');
   const amount = () =>
     selected === ""
       ? plan?.dueMinor || 0

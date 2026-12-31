@@ -49,8 +49,8 @@ test('dashboard money groups by thousands, never by lakhs', () => {
     const source = fs.readFileSync('frontend/static/script/js/modules/js/dashboard.js', 'utf8');
     const w = { local: { get: () => '$' } };
     new Function('PosnicPro', source.slice(0, source.indexOf('\n};') + 3))(w);
-    assert.equal(w.dashboard.money(148630), '$ 148,630.00');
-    assert.equal(w.dashboard.money(1234567.5), '$ 1,234,567.50');
+    assert.equal(w.dashboard.money(148630), '$ 148,630');
+    assert.equal(w.dashboard.money(1234567.5), '$ 1,234,568');
     for (const file of ['dashboard.js', 'invoices.js']) {
         const text = fs.readFileSync('frontend/static/script/js/modules/js/' + file, 'utf8');
         assert.doesNotMatch(text, /toLocaleString\('en-IN'/);

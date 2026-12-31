@@ -68,7 +68,7 @@ test('a delivery shows how it travels, who it is for and where', () => {
   assert.match(text, /12, Beach Road/);
   assert.match(text, /less spicy/, 'the note on a line is not shown');
   assert.match(text, /Ring the bell/, 'the order note is not shown');
-  assert.match(text, /₹30\.00/, 'the delivery fee is not shown');
+  assert.match(text, /₹30/, 'the delivery fee is not shown');
 });
 
 test('a delivery with no address says so rather than showing nothing', () => {

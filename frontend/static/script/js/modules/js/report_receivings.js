@@ -76,7 +76,7 @@ PosnicPro.receivingreport = {
                 loader.find(".loadingSpinner:first").remove();
                 if (response.type === 'success') {
                     var summary = response.data.summary;
-                    var money = function (amount) { return PosnicPro.local.get('currencySign') + ' ' + $.number(amount, 2); };
+                    var money = function (amount) { return PosnicPro.local.get('currencySign') + ' ' + WholeNumbers.money(amount || 0); };
                     var hasPayment = !summary.count || summary.count > summary.unknown;
                     var values = [supplierLabel,
                         summary.count, money(summary.purchased), hasPayment ? money(summary.paid) : '\u2014',
@@ -131,7 +131,7 @@ PosnicPro.receivingreport = {
                             }
 
                             if (taxRate > 0) {
-                                tax_value = taxRate + '% (' + ((price * val.item_quantity) * (taxRate / 100)).toFixed(2) + ')';
+                                tax_value = taxRate + '% (' + WholeNumbers.money((price * val.item_quantity) * (taxRate / 100)) + ')';
                             }
                             var lineitem = '<tr style="border: 1px solid wheat;"><td class="export-item-name">' + val.item_name + '</td><td class="export-item-barcode-id text-center">' + (val.barcode_id || val.sku || '&mdash;') + '</td><td class="export-item-price text-right">' + currency + '&nbsp;<span class="number">' + price + '</span></td><td class="export-item-qty text-right">' + val.item_quantity + '</td><td class="export-item-tax text-right">' + tax_value + '</td><td class="export-item-total text-right">' + currency + '&nbsp;<span class="number">' + val.total_amount + '</span></td></tr>';
                             $("#receiving_report_" + row._id).children('tbody').append(lineitem);

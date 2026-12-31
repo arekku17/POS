@@ -335,7 +335,7 @@
         function review(value) {
             section.oninput = section.onclick = null;
             const target = destinations.find(t => t.id === intent.destination.primaryId);
-            const money = n => value.currencySymbol + (n / Math.pow(10, value.currencyDigits)).toFixed(value.currencyDigits);
+            const money = n => value.currencySymbol + WholeNumbers.money(n / Math.pow(10, value.currencyDigits));
             section.innerHTML = direction(target ? text('Table') + ' ' + target.tableorder_value : '') + '<div class="kot-transfer-review">' + intent.items.map(item => '<p><strong>' + esc(item.quantity + ' × ' + lines.find(l => l.id === item.id)?.name) + '</strong>' + (item.servedQuantity ? '<small>' + esc(text('Served')) + ': ' + esc(item.servedQuantity) + '</small>' : '') + '</p>').join('') + '</div><div class="kot-transfer-totals"><p>' + esc(text('Remaining on this order')) + '<strong>' + esc(money(value.source.totalMinor)) + '</strong></p><p>' + esc(text('Transfer total')) + '<strong>' + esc(money(value.destination.totalMinor)) + '</strong></p></div>';
             back.hidden = false; submit.textContent = text('Confirm transfer');
         }

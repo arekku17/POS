@@ -21,6 +21,7 @@ function till() {
     const $ = require('jquery')(win);
     win.$ = win.jQuery = $;
     win.eval(read('frontend/static/script/js/jquery.number.min.js'));
+    win.eval(read('frontend/static/script/js/core/whole-numbers.js'));
     const settings = { currencySign: 'Rs.', printing_size: 'receipt_medium', printing_max_char: '40',
         gst_action: 'disable', print_width: '80', print_type: 'standard' };
     win.PosnicPro = {
@@ -70,8 +71,8 @@ for (const layout of ['80', '58', 'a4']) {
         const root = $('<div>').html('<div class="print-modal-body print-modal-a4-body">' + (layout === 'a4' ? a4 : thermal) + '</div>');
         win.PosnicPro.sales.view.renderSaleDocument({ ...data, sales_id: 'S-1', payment_status: 'Paid', multi_payment: '[{"method":"Upi","amount":300},{"method":"Cash","amount":1220}]' }, 'sale', false, root, layout);
         const payment = root.find('.print-invoice-payment-mode').text();
-        assert.match(payment, /UPI.*300\.00/);
-        assert.match(payment, /Cash.*1,?220\.00/);
+        assert.match(payment, /UPI.*300/);
+        assert.match(payment, /Cash.*1,?220/);
         dom.window.close();
     });
     test(layout + ': saved branding, QR, content and live totals use the print template', () => {
@@ -85,7 +86,7 @@ for (const layout of ['80', '58', 'a4']) {
         assert.equal(result.find('.footer-image-caption').text(), branch.footer_image_caption);
         assert.equal(result.find('.footer-content').text(), branch.footer_print);
         assert.match(result.text(), /Gift Wrap Roll/);
-        assert.match(result.find('.print-total').text(), /1,520\.00/);
+        assert.match(result.find('.print-total')[0].textContent, /1,520$/);
         assert.match(result.text(), /Delivery/);
         assert.match(result.text(), /Handle with care/);
         assert.equal(result.find('.receipt-brand-url').text(), 'https://www.posnic.com');
@@ -238,7 +239,7 @@ test('desktop preview decodes actual receipt bytes, including logo, QR and euro 
     const doc = parse(renderSale(raw, { paperWidth: '58' }), 32);
     assert.equal(doc.columns, 32);
     assert.equal(doc.rows.filter(row => row.kind === 'raster').length, 2);
-    assert.match(asLines(doc).join('\n'), /€1520\.00/);
+    assert.match(asLines(doc).join('\n'), /€1,520/);
     assert.match(asLines(doc).join('\n'), /Exchanges within seven days/);
     assert.equal(doc.rows.filter(row => row.kind === 'text' && row.text.includes('Gift')).length, 1);
     dom.window.close();
@@ -277,7 +278,7 @@ test('the guarded desktop preview handler never contacts hardware or opens the d
     const doc = await preview({ senderFrame: { url: 'http://localhost:5555/dashboard.html' } },
         { storeName: 'Shop', total: 25, items: [] }, { paperWidth: '58', openDrawer: true });
     assert.equal(doc.columns, 32);
-    assert.ok(doc.rows.some(row => row.text && row.text.includes('25.00')));
+    assert.ok(doc.rows.some(row => row.text && row.text.includes('25')));
     await assert.rejects(async () => preview({ senderFrame: { url: 'https://example.com/' } }, {}, {}));
 });
 
@@ -297,17 +298,17 @@ for (const layout of ['80', '58', 'a4']) {
                 items: [{ name: 'Gift Wrap Roll', qty: '1', amount: base }] };
             const before = JSON.stringify(data);
             const result = $('<div>').html(preview.documentFor(branch, data, layout));
-            assert.ok(result.find('.print-total').text().includes((base + tax + round).toFixed(digits)));
-            assert.ok(result.find('.print-subtotal').text().includes(base.toFixed(digits)));
+            assert.ok(result.find('.print-total').text().includes(String(Math.round(base + tax + round))));
+            assert.ok(result.find('.print-subtotal').text().includes(String(Math.round(base))));
             if (layout !== 'a4') {
-                assert.ok(result.find('.item-total').text().includes(base.toFixed(digits)));
+                assert.ok(result.find('.item-total').text().includes(String(Math.round(base))));
                 const raw = win.PosnicPro.receiptData(result.html());
                 assert.equal(raw.currencyDigits, digits);
                 assert.equal(raw.taxes.reduce((sum, row) => sum + row.amount, 0), tax);
                 assert.equal(raw.total, Number((base + tax + round).toFixed(digits)));
                 raw.logo = null; raw.footerImage = null;
                 const bytes = require('../src/escpos-receipt').renderSale(raw, { paperWidth: layout });
-                assert.ok(Buffer.from(bytes).toString('latin1').includes(raw.total.toFixed(digits)));
+                assert.ok(Buffer.from(bytes).toString('latin1').includes(String(Math.round(raw.total))));
             }
             assert.equal(JSON.stringify(data), before, 'Receipt changed saved input');
             dom.window.close();
@@ -371,7 +372,7 @@ test('a transferred foreign-currency invoice never labels its total as rupees', 
         items: [{ name: 'Corn', qty: '1', amount: 1 }] };
     const result = $('<div>').html(preview.documentFor(branch, data, 'a4'));
     assert.ok(!/Rupee|Paise|Paisa/.test(result.text()));
-    assert.ok(result.find('.print-total').text().includes('1.001'));
+    assert.ok(result.find('.print-total').text().includes('1'));
     dom.window.close();
 });
 

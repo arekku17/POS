@@ -232,13 +232,13 @@ PosnicPro.users = {
                     + '<td>' + esc(r.sales_id) + '</td>'
                     + '<td class="q-muted">' + esc(r.string_date ? PosnicPro.convertDate(r.string_date) : '') + '</td>'
                     + '<td>' + esc(r.sale_process || 'Add') + '</td>'
-                    + '<td class="text-right">' + esc(label) + '&nbsp;' + amount.toFixed(digits) + '</td>'
+                    + '<td class="text-right">' + esc(label) + '&nbsp;' + WholeNumbers.html(amount, digits) + '</td>'
                     + '</tr>';
             }).join('');
             $('#u_doc_stats').append(
                 '<div class="s-stat"><div class="s-stat-value">' + total + '</div>'
                 + '<div class="s-stat-label">' + (total === 1 ? PosnicPro.i18n.t('lang_newsale_title', 'Sale') : PosnicPro.i18n.t('lang_rgrp_sales', 'Sales')) + '</div></div>'
-                + '<div class="s-stat"><div class="s-stat-value">' + Array.from(totals.values()).map(function (sum) { return '<div>' + esc(sum.label) + '&nbsp;' + sum.value.toFixed(sum.digits) + '</div>'; }).join('') + '</div>'
+                + '<div class="s-stat"><div class="s-stat-value">' + Array.from(totals.values()).map(function (sum) { return '<div>' + esc(sum.label) + '&nbsp;' + WholeNumbers.html(sum.value, sum.digits) + '</div>'; }).join('') + '</div>'
                 + '<div class="s-stat-label">Rung up' + (total > list.length ? ' (last ' + list.length + ')' : '') + '</div></div>');
             $('#u_doc_sales').removeClass('q-muted').html(
                 '<table class="q-items s-doc-purchases-table"><thead><tr>'
@@ -2171,7 +2171,7 @@ PosnicPro.usersdetails = {
                         total = response.data.total[0];
                     }
                     $('.users_details_totalsale').number(total, 2);
-                    $('.users_details_avgsale').html('0.00');
+                    $('.users_details_avgsale').html('0');
                     if (total > 0) {
                         var avg = (total / response.data.table.data.total);
                         $('.users_details_avgsale').number(avg, 2);

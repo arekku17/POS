@@ -115,7 +115,7 @@ test('with no bill in front of it, the validator says nothing at all', () => {
 test('the Pay amount box opens on what is due, not on what was already taken', () => {
   assert.match(SRC, /var alreadyPaid = parseFloat\(PosnicPro\.sales\.EditRecentSaleParams\.partial_amounts\) \|\| 0;/,
     'partial_amounts is read raw again');
-  assert.match(SRC, /\$\('#Partial_amount'\)\.val\(\(alreadyPaid > 0 \? alreadyPaid : saleNewTot\)\.toFixed\(2\)\);/,
+  assert.match(SRC, /\$\('#Partial_amount'\)\.val\(WholeNumbers\.field\(alreadyPaid > 0 \? alreadyPaid : saleNewTot\)\);/,
     'an unpaid settlement still opens on 0.00');
   /* And a stored string can no longer take the whole tender down on toFixed. */
   assert.ok(!/EditRecentSaleParams\.partial_amounts\.toFixed\(2\)/.test(SRC),

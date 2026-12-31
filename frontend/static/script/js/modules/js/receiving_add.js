@@ -264,9 +264,9 @@ PosnicPro.receivings = {
                 '   <td id=addReceivingLineItemName_' + id + ' width="30%" class="font_size14">' + param.item_name + '</td>' +
                 '   <td class="text-center add_circle font_size14">' + addLineItemQty + '</td>' +
                 '   <td name ="addReceivingLineItemUnit" id="addReceivingLineItemUnit_' + id + '">' + item_unit + '</td>' +
-                '   <td id=addReceivingLineItemPrice_' + id + ' class="text-center font_size14">' + tax_itemprice.toFixed(2) + '&nbsp;&nbsp;<span class="receving-return-hide"><i class="feather icon-edit-1 text-success" onclick="return PosnicPro.receivings.editItemCompanyPriceReceiving(this);"  data-id="' + id + '" data-toggle="tooltip" title="Edit item price" data-t-title="lang_edit_item_price" style="cursor:pointer;"></i></span></td>' +
+                '   <td id=addReceivingLineItemPrice_' + id + ' class="text-center font_size14">' + WholeNumbers.html(tax_itemprice) + '&nbsp;&nbsp;<span class="receving-return-hide"><i class="feather icon-edit-1 text-success" onclick="return PosnicPro.receivings.editItemCompanyPriceReceiving(this);"  data-id="' + id + '" data-toggle="tooltip" title="Edit item price" data-t-title="lang_edit_item_price" style="cursor:pointer;"></i></span></td>' +
                 '   <td name="addReceivingLineItemTax" id="addReceivingLineItemTax_' + id + '" class="text-center font_size14 show-hide-exc-tax" style="display:none;">' + lineItemTax + '<span>%</span>&nbsp;&nbsp;<span class="receving-return-hide"><i class="feather icon-edit-1 text-success" onclick="return PosnicPro.receivings.editItemTaxReceiving(this);"  data-id="' + id + '" data-toggle="tooltip" title="Edit item tax" data-t-title="lang_edit_item_tax" style="cursor:pointer;"></i></span></td>' +
-                '   <td id=addReceivingLineItemTotal_' + id + ' class="text-right font_size14">' + line_total.toFixed(2) + '</td>' +
+                '   <td id=addReceivingLineItemTotal_' + id + ' class="text-right font_size14">' + WholeNumbers.html(line_total) + '</td>' +
                 '   <span>' + remove + ' </span>' +
                 '   <td id=addReceivingLineItemId_' + id + ' class="col-md-1" style="display:none;">' + id + '</td>' +
                 '   <td id=addReceivingBarcodeId_' + id + ' class="col-md-1"  style="display:none;">' + param.barcode_id + '</td>' +
@@ -474,7 +474,7 @@ PosnicPro.receivings = {
         $('#receiving_charges_rows').append(
             '<div class="form-row charge-row align-items-center mt-2">'
             + '<div class="col-7"><input type="text" class="form-control form-control-sm charge-label" placeholder="Freight" data-t-placeholder="lang_freight" maxlength="40" aria-label="Charge label" data-t-aria-label="lang_charge_label"></div>'
-            + '<div class="col-4"><input type="number" step="0.01" min="0" class="form-control form-control-sm text-right charge-amount" placeholder="0.00" aria-label="Charge amount" data-t-aria-label="lang_charge_amount"></div>'
+            + '<div class="col-4"><input type="number" step="0.01" min="0" class="form-control form-control-sm text-right charge-amount" placeholder="0" aria-label="Charge amount" data-t-aria-label="lang_charge_amount"></div>'
             + '<div class="col-1 text-center"><a href="javascript:void(0)" class="charge-remove text-danger" aria-label="Remove charge" data-t-aria-label="lang_remove_charge"><i class="feather icon-x"></i></a></div>'
             + '</div>');
         var row = $('#receiving_charges_rows .charge-row').last();
@@ -515,9 +515,9 @@ PosnicPro.receivings = {
         }
         addReceivingLineTotal = (addReceivingLineTotal).toFixed(2);
         if (isNaN('NaN')) {
-            $('#receiving_add_subtotal_amount').html('0.00');
-            $("#receiving_add_total_amount").text('0.00');
-            $("#receiving_total").val('0.00');
+            $('#receiving_add_subtotal_amount').html('0');
+            $("#receiving_add_total_amount").text('0');
+            $("#receiving_total").val('0');
         }
         if (addReceivingLineTotal > 0) {
 
@@ -531,14 +531,14 @@ PosnicPro.receivings = {
             var chargesTotal = PosnicPro.receivings.chargesTotal();
             if (chargesTotal > 0) {
                 $('#receiving_charges_row').show();
-                $('.charges-receiving-value').text(chargesTotal.toFixed(2));
+                $('.charges-receiving-value').html(WholeNumbers.html(chargesTotal));
             } else {
                 $('#receiving_charges_row').hide();
             }
             var withCharges = parseFloat(addReceivingLineTotal) + chargesTotal;
             var receivegrandTotal = (PosnicPro.roundoff === true) ? Math.round(withCharges).toFixed(2) : Number(withCharges).toFixed(2);
             $("#receiving_add_total_amount").number(receivegrandTotal, 2);
-            $("#receiving_total").val(withCharges.toFixed(2));
+            $("#receiving_total").val(WholeNumbers.field(withCharges));
             $('span.number').number(true, 2);
         }
 
@@ -555,7 +555,7 @@ PosnicPro.receivings = {
         if (!declared || isNaN(declared)) { note.text('').attr('class', 'form-text'); return; }
         var computed = parseFloat($('#receiving_total').val()) || 0;
         if (Math.abs(declared - computed) > 0.5) {
-            note.text('Does not match the lines (' + computed.toFixed(2) + ') - saved with a warning flag.')
+            note.text('Does not match the lines (' + WholeNumbers.money(computed) + ') - saved with a warning flag.')
                 .attr('class', 'form-text text-warning');
         } else {
             note.text(PosnicPro.i18n.t('lang_matches_the_lines', 'Matches the lines.')).attr('class', 'form-text text-success');
@@ -594,8 +594,8 @@ PosnicPro.receivings = {
             var taxGst = (inclusive_price / 100) * TaxValue;
         }
         updateLineItemTotal = Number(updateLineItemTotal).toFixed(2);
-        $('#addReceivingLineItemTotal_' + id).text(updateLineItemTotal);
-        $('#addReceivingGstTax_' + id).text(taxGst.toFixed(2));
+        $('#addReceivingLineItemTotal_' + id).html(WholeNumbers.html(updateLineItemTotal));
+        $('#addReceivingGstTax_' + id).html(WholeNumbers.html(taxGst));
         PosnicPro.receivings.addReceivingTableRowCalc();
     },
     /* One tap: packs typed -> base units counted (V3). Reuses the normal
@@ -672,7 +672,7 @@ PosnicPro.receivings = {
         var countCheckedCheckboxes = $checkboxes.filter(':checked').length;
         if (countCheckedCheckboxes === 0) {
             $('#receiving_submit').attr('disabled', 'disabled');
-            $('.tax-receiving-value').text('0.00');
+            $('.tax-receiving-value').text('0');
         }
     },
     ReceivingFormadd: function () {
@@ -707,7 +707,7 @@ PosnicPro.receivings = {
             }
         });
         $('#receiving_add_total_amount,#receiving_add_subtotal_amount').text("0");
-        $('.tax-receiving-value,.discount-receiving-value').text("0.00");
+        $('.tax-receiving-value,.discount-receiving-value').text("0");
         $('#receiving_add_payment_description').val("");
         $('#clearReceiving').show();
         $('#closeReceiving').hide();
@@ -737,11 +737,11 @@ PosnicPro.receivings = {
             },
             success: function (k, val) {
                 $('#addpurchasePrice_' + id + '').text(val);
-                $('#addReceivingLineItemPrice_' + id).replaceWith('<td id=addReceivingLineItemPrice_' + id + ' class="text-center font_size14">' + parseFloat(val).toFixed(2) + '&nbsp;&nbsp;<span class="receving-return-hide"><i class="feather icon-edit-1 text-success" onclick="return PosnicPro.receivings.editItemCompanyPriceReceiving(this);"  data-id="' + id + '" data-toggle="tooltip" title="Edit item price" data-t-title="lang_edit_item_price" style="cursor:pointer;"></i></span></td>');
+                $('#addReceivingLineItemPrice_' + id).replaceWith('<td id=addReceivingLineItemPrice_' + id + ' class="text-center font_size14">' + WholeNumbers.html(parseFloat(val)) + '&nbsp;&nbsp;<span class="receving-return-hide"><i class="feather icon-edit-1 text-success" onclick="return PosnicPro.receivings.editItemCompanyPriceReceiving(this);"  data-id="' + id + '" data-toggle="tooltip" title="Edit item price" data-t-title="lang_edit_item_price" style="cursor:pointer;"></i></span></td>');
                 let taxValue = $('#addReceivingLineItemTax_' + id + '').text();
                 let excvalue = (val / 100) * parseFloat(taxValue);
                 let lineTotal = parseFloat(val) + parseFloat(excvalue);
-                $('#addReceivingLineItemTotal_' + id + '').text(lineTotal.toFixed(2));
+                $('#addReceivingLineItemTotal_' + id + '').html(WholeNumbers.html(lineTotal));
                 $('#addReceivingLineTaxtype_' + id).text(PosnicPro.i18n.t('lang_exc', 'Exc'));
                 PosnicPro.receivings.addLineReceivingChangeQty(id);
                 let params = {
@@ -783,7 +783,7 @@ PosnicPro.receivings = {
                 let price = $('#addpurchasePrice_' + id + '').text();
                 let Excvalue = (price / 100) * parseFloat(val);
                 let lineTotal = parseFloat(price) + parseFloat(Excvalue);
-                $('#addReceivingLineItemTotal_' + id + '').text(lineTotal.toFixed(2));
+                $('#addReceivingLineItemTotal_' + id + '').html(WholeNumbers.html(lineTotal));
                 $('#addReceivingLineTaxtype_' + id).text(PosnicPro.i18n.t('lang_exc', 'Exc'));
                 PosnicPro.receivings.addLineReceivingChangeQty(id);
             }
@@ -1121,9 +1121,9 @@ PosnicPro.receivings = {
                             app = app + '' + body + '';
                         });
                         var foot = '<tbody><tr>' +
-                                '<td colspan="4"><span class="pull-right"><b><lang class="lang_sub_total">Sub Total</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + priceValue.toFixed(2) + '</b></span></td></tr>' +
-                                '<tr><td colspan="4"><span class="pull-right"><b><lang class="lang_tax_amount">Tax Amount</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + (total - priceValue).toFixed(2) + '</b></span></td>' +
-                                '<tr><td colspan="4"><span class="pull-right"><b><lang class="lang_grand_total">Grand Total</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + total.toFixed(2) + '</b></span></td>' +
+                                '<td colspan="4"><span class="pull-right"><b><lang class="lang_sub_total">Sub Total</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + WholeNumbers.html(priceValue) + '</b></span></td></tr>' +
+                                '<tr><td colspan="4"><span class="pull-right"><b><lang class="lang_tax_amount">Tax Amount</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + WholeNumbers.html(total - priceValue) + '</b></span></td>' +
+                                '<tr><td colspan="4"><span class="pull-right"><b><lang class="lang_grand_total">Grand Total</lang></b></span></td><td colspan="2"><span class="pull-right"><b>' + currency + '&nbsp;' + WholeNumbers.html(total) + '</b></span></td>' +
                                 '</tr><tr><td colspan="6"></td></tr></tbody>';
                         app = app + '' + foot + '';
                     }
@@ -1301,7 +1301,7 @@ PosnicPro.receivings = {
         $('#receiving_charges_row').hide();
         $('#display-preview').html('');
         $('#receiving_discount_amount,#receiving_total').val("0");
-        $('#receiving_add_total_amount,#receiving_add_subtotal_amount,.discount-receiving-value,.tax-receiving-value').text("0.00");
+        $('#receiving_add_total_amount,#receiving_add_subtotal_amount,.discount-receiving-value,.tax-receiving-value').text("0");
         $('#receiving_upload_image').val('');
         $('#receiving_print tbody').children("tr").remove();
         $('#receving_tab_list').hide();
@@ -1970,7 +1970,7 @@ PosnicPro.purchaseorders = {
             var summary = $('#po_summary').empty();
             if (data.purchaseAmount != null) {
                 $('<span>').text(PosnicPro.i18n.t('lang_received','Received') + ' ').append($('<strong>').text(data.purchases)).appendTo(summary);
-                $('<span>').text(PosnicPro.i18n.t('lang_total','Total') + ' ').append($('<strong>').text((PosnicPro.local.get('currencySign') || '')+' '+Number(data.purchaseAmount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}))).appendTo(summary);
+                $('<span>').text(PosnicPro.i18n.t('lang_total','Total') + ' ').append($('<strong>').text((PosnicPro.local.get('currencySign') || '')+' '+WholeNumbers.money(Number(data.purchaseAmount)))).appendTo(summary);
             }
             pageRows.forEach(function (r) { r.progress = r.ordered ? r.received + '/' + r.ordered : ''; });
             if (!pageRows.length && p > 1) { self.loadList(1); return; }
@@ -2001,7 +2001,7 @@ PosnicPro.purchaseorders = {
                     + '<td class="p-col-date">' + d(r.date) + '</td>'
                     + '<td class="p-col-created">' + d(r.created) + '</td>'
                     + '<td class="p-col-expected">' + (r.expected ? d(r.expected) : '-') + '</td>'
-                    + '<td class="text-right">' + PosnicPro.local.get('currencySign') + '&nbsp;' + (Number(r.total) || 0).toFixed(2) + '</td>'
+                    + '<td class="text-right">' + PosnicPro.local.get('currencySign') + '&nbsp;' + WholeNumbers.html(Number(r.total) || 0) + '</td>'
                     + '<td class="text-center">' + pill + '</td>'
                     + '</tr>';
             });
@@ -2119,7 +2119,7 @@ PosnicPro.purchaseorders = {
      */
     buildPurchaseSheet: function (d) {
         var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
-        var money = function (v) { return PosnicPro.local.get('currencySign') + '&nbsp;' + (Number(v) || 0).toFixed(2); };
+        var money = function (v) { return PosnicPro.local.get('currencySign') + '&nbsp;' + WholeNumbers.money(Number(v) || 0); };
         var dt = function (v) { return v ? new Date(v).toLocaleDateString('en-IN') : '-'; };
         var real = function (v) { return v && v !== 'null' && v !== 'undefined' ? v : ''; };
         var open = d.receiving_status === 'Open';
@@ -2218,7 +2218,7 @@ PosnicPro.purchaseorders = {
     renderPurchaseDoc: function (d) {
         PosnicPro.purchaseorders._doc = d;
         var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
-        var money = function (v) { return PosnicPro.local.get('currencySign') + '&nbsp;' + (Number(v) || 0).toFixed(2); };
+        var money = function (v) { return PosnicPro.local.get('currencySign') + '&nbsp;' + WholeNumbers.money(Number(v) || 0); };
         var dt = function (v) { return v ? new Date(v).toLocaleDateString('en-IN') : '-'; };
         var real = function (v) { return v && v !== 'null' && v !== 'undefined' ? v : ''; };
         var open = d.receiving_status === 'Open';
@@ -2412,7 +2412,7 @@ PosnicPro.purchaseorders = {
         var keys = Object.keys(PosnicPro.purchaseorders._lines);
         if (!keys.length) {
             $('#po_form_rows').html('<tr><td colspan="7" class="text-center text-muted"><lang class="lang_search_or_fill_from_the_supplier">Search or fill from the supplier.</lang></td></tr>');
-            $('#po_form_total').text('0.00');
+            $('#po_form_total').text('0');
             return;
         }
         var html = keys.map(function (id) {
@@ -2424,7 +2424,7 @@ PosnicPro.purchaseorders = {
                 '<td class="text-right">' + (l.incoming === '' ? '-' : l.incoming) + '</td>' +
                 '<td class="text-right"><input type="number" min="0.001" step="any" class="form-control form-control-sm text-right po-line-qty" data-id="' + id + '" value="' + l.qty + '"></td>' +
                 '<td class="text-right"><input type="number" min="0" step="any" class="form-control form-control-sm text-right po-line-cost" data-id="' + id + '" value="' + l.cost + '"></td>' +
-                '<td class="text-right">' + amount.toFixed(2) + '</td>' +
+                '<td class="text-right">' + WholeNumbers.html(amount) + '</td>' +
                 '<td><a href="javascript:void(0)" class="text-danger po-line-remove" data-id="' + id + '">&times;</a></td>' +
                 '</tr>';
         }).join('');
@@ -2438,7 +2438,7 @@ PosnicPro.purchaseorders = {
             total += (Number(l.qty) || 0) * (Number(l.cost) || 0);
         });
         $('#po_cost_rows .po-cost-amount').each(function () { total += Number($(this).val()) || 0; });
-        $('#po_form_total').text(total.toFixed(2));
+        $('#po_form_total').html(WholeNumbers.html(total));
     },
     addCostRow: function (label, amount) {
         $('#po_cost_rows').append(
@@ -2510,18 +2510,18 @@ PosnicPro.purchaseorders = {
                 rows += '<tr><td>' + $('<span>').text(line.item_name).html() + '</td>' +
                     '<td class="text-right">' + line.qty_ordered + '</td>' +
                     '<td class="text-right">' + line.qty_received + '</td>' +
-                    '<td class="text-right">' + (Number(line.unit_cost) || 0).toFixed(2) + '</td>' +
-                    '<td class="text-right">' + (Number(line.line_total) || 0).toFixed(2) + '</td></tr>';
+                    '<td class="text-right">' + WholeNumbers.html(Number(line.unit_cost) || 0) + '</td>' +
+                    '<td class="text-right">' + WholeNumbers.html(Number(line.line_total) || 0) + '</td></tr>';
             });
             $('#po_view_rows').html(rows);
             var pct = ordered > 0 ? Math.min(100, Math.round(received * 100 / ordered)) : 0;
             $('#po_view_progress').html('<div class="progress" style="height:8px;"><div class="progress-bar" style="width:' + pct + '%;"></div></div><small class="text-muted">Received ' + received + ' of ' + ordered + '</small>');
             var costs = '';
             (po.additional_costs || []).forEach(function (c) {
-                costs += '<div><small class="text-muted">' + $('<span>').text(c.label).html() + '</small> ' + currency + '&nbsp;' + (Number(c.amount) || 0).toFixed(2) + '</div>';
+                costs += '<div><small class="text-muted">' + $('<span>').text(c.label).html() + '</small> ' + currency + '&nbsp;' + WholeNumbers.html(Number(c.amount) || 0) + '</div>';
             });
             $('#po_view_costs').html(costs);
-            $('#po_view_total').text(currency + ' ' + (Number(po.grand_total) || 0).toFixed(2));
+            $('#po_view_total').text(currency + ' ' + WholeNumbers.money(Number(po.grand_total) || 0));
             $('#po_view_notes').text(po.notes || '');
             var actions = '<button type="button" class="btn btn-sm btn-outline-secondary mr-1" onclick="PosnicPro.purchaseorders.backToList();"><lang class="lang_back_title">Back</lang></button>';
             if (po.status === 'draft') {
@@ -2706,12 +2706,12 @@ PosnicPro.purchaseorders = {
                 '<td class="text-right" data-label="Outstanding">' + line.outstanding + ' ' + esc(line.item_unit) + '</td>' +
                 '<td class="text-right" data-label="Receive qty"><input type="number" min="0" max="' + line.outstanding + '" step="any" class="form-control form-control-sm text-right po-receive-qty" data-idx="' + idx + '" value="' + line.qty + '" aria-label="Receive quantity" data-t-aria-label="lang_receive_quantity"></td>' +
                 '<td class="text-right" data-label="Purchase cost"><input type="number" min="0" step="any" class="form-control form-control-sm text-right po-receive-cost" data-idx="' + idx + '" value="' + line.cost + '" aria-label="Unit cost" data-t-aria-label="lang_unit_cost"></td>' +
-                '<td class="text-right po-receive-taxcol" data-label="Tax">' + (c.rate > 0 ? c.rate + '% = ' + c.tax.toFixed(2) : '-') + '</td>' +
-                '<td class="text-right" data-label="Amount">' + c.total.toFixed(2) + '</td>' +
+                '<td class="text-right po-receive-taxcol" data-label="Tax">' + (c.rate > 0 ? c.rate + '% = ' + WholeNumbers.html(c.tax) : '-') + '</td>' +
+                '<td class="text-right" data-label="Amount">' + WholeNumbers.html(c.total) + '</td>' +
                 '</tr>';
         });
         $('#po_receive_rows').html(rows);
-        $('#po_receive_total').text(grand.toFixed(2));
+        $('#po_receive_total').html(WholeNumbers.html(grand));
         $('.po-receive-taxcol').toggle(excl);
     },
     saveReceive: function () {
@@ -2788,11 +2788,11 @@ $(document).on('input', '.po-receive-qty, .po-receive-cost', function () {
     var excl = $('#po_receive_excl').is(':checked');
     var row = $(this).closest('tr');
     var c = PosnicPro.purchaseorders._receiveLineCalc(line, excl);
-    row.find('.po-receive-taxcol').text(c.rate > 0 ? c.rate + '% = ' + c.tax.toFixed(2) : '-');
-    row.find('td').last().text(c.total.toFixed(2));
+    row.find('.po-receive-taxcol').text(c.rate > 0 ? c.rate + '% = ' + WholeNumbers.money(c.tax) : '-');
+    row.find('td').last().text(WholeNumbers.money(c.total));
     var grand = 0;
     st.lines.forEach(function (l) { grand += PosnicPro.purchaseorders._receiveLineCalc(l, excl).total; });
-    $('#po_receive_total').text(grand.toFixed(2));
+    $('#po_receive_total').html(WholeNumbers.html(grand));
 });
 $(document).on('click', '.po-list-row', function () {
     PosnicPro.purchaseorders.openView($(this).data('id'));
@@ -2813,7 +2813,7 @@ $(document).on('input', '.po-line-qty, .po-line-cost', function () {
     if ($(this).hasClass('po-line-qty')) { l.qty = Number($(this).val()) || 0; }
     else { l.cost = Number($(this).val()) || 0; }
     var amount = (l.qty * l.cost).toFixed(2);
-    $(this).closest('tr').find('td').eq(5).text(amount);
+    $(this).closest('tr').find('td').eq(5).html(WholeNumbers.html(amount));
     PosnicPro.purchaseorders.renderTotal();
 });
 $(document).on('input', '.po-cost-amount, .po-cost-label', function () { PosnicPro.purchaseorders.renderTotal(); });

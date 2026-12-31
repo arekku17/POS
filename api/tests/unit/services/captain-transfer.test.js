@@ -1477,7 +1477,7 @@ test.each([
         paperWidth: '48',
       });
       expect(Buffer.from(printed).toString('latin1')).toContain(
-        payload.total.toFixed(policy.currencyDigits)
+        String(Math.round(payload.total))
       );
       const taxes = payload.taxes.reduce((n, row) => n + minor(row.amount), 0);
       expect(payload.items.reduce((n, row) => n + minor(row.amount), 0)).toBe(

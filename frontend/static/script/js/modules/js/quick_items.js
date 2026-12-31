@@ -260,7 +260,7 @@
                 html += '<div class="d-flex justify-content-between align-items-center py-2"'
                     + ' style="border-bottom:1px solid rgba(0,0,0,.06);">'
                     + '<span style="color:inherit;">' + $('<i>').text(a.name).html() + '</span>'
-                    + '<span>' + Number(a.price || 0).toFixed(2)
+                    + '<span>' + WholeNumbers.html(Number(a.price || 0))
                     + (a.id ? ' <a href="#/items/' + a.id + '/edit" class="ml-2">edit</a>' : '')
                     + '</span></div>';
             });
@@ -578,7 +578,7 @@
                 '<label class="mb-0 small text-muted" for="quick_item_name"><lang class="lang_name_title">Name</lang></label>' +
                 '<input type="text" class="form-control mb-2" id="quick_item_name" maxlength="100" autocomplete="off">' +
                 '<label class="mb-0 small text-muted" for="quick_item_price"><lang class="lang_selling_price_2">Selling price</lang></label>' +
-                '<input type="number" min="0" step="any" class="form-control mb-2 text-right" id="quick_item_price" placeholder="0.00" autocomplete="off">' +
+                '<input type="number" min="0" step="any" class="form-control mb-2 text-right" id="quick_item_price" placeholder="0" autocomplete="off">' +
                 '<label class="mb-0 small text-muted" for="quick_item_qty"><lang class="lang_stock_on_hand">Stock on hand</lang></label>' +
                 '<input type="number" min="0" step="any" class="form-control text-right" id="quick_item_qty" placeholder="0" autocomplete="off">' +
                 '<small class="text-muted d-block mt-2"><lang class="lang_saved_to_your_items_add_details_anytime_fr">Saved to your items - add details anytime from the Items page.</lang></small>' +

@@ -38,7 +38,7 @@ test('invoice PDF resolves registered headings without rewriting customer data o
       assert.ok(texts.includes(label), 'missing label ' + label);
     assert.ok(texts.includes('Subtotal'), 'customer name must remain literal');
     assert.ok(texts.includes('PAYMENT'), 'product name must remain literal');
-    assert.ok(texts.includes('INR 90.00'), 'grand total is unchanged');
+    assert.ok(texts.includes('INR 90'), 'grand total is unchanged');
     assert.ok(Buffer.concat(chunks).subarray(0, 4).equals(Buffer.from('%PDF')));
   } finally {
     PDFDocument.prototype.text = original;
@@ -67,6 +67,6 @@ test('purchase PDF resolves wording and retains supplier text and saved totals',
     for (const label of ['Article', 'Count', 'Unit value', 'Line value', 'Net:', 'Payable:', 'Duty:', 'Settlement:', 'Units:'])
       assert.ok(texts.includes(label), 'missing label ' + label);
     assert.ok(texts.includes('Quantity'), 'supplier name must remain literal');
-    assert.ok(texts.includes('INR 105.00'));
+    assert.ok(texts.includes('INR 105'));
   } finally { PDFDocument.prototype.text = original; }
 });

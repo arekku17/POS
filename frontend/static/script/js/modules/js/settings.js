@@ -1071,7 +1071,7 @@ PosnicPro.settings = {
                 $('.display-branch-name').html(data.branch_name);
                 $('.display-tax-value').html(data.tax_percentage);
                 $('.display-tax-text').html(data.tax_percentage);
-                $('.display-discount-amount-text').html(data.discount_amount);
+                $('.display-discount-amount-text').html(WholeNumbers.html(data.discount_amount || 0));
                 $('.display-discount-amount-value').val(data.discount_amount);
                 $('.display-discount-percentage-text').html(data.discount_percentage);
                 $('.display-discount-percentage-value').val(data.discount_percentage);

@@ -1,4 +1,5 @@
 const { redact } = require('../utils/redact');
+const wholeNumbers = require('../utils/whole-numbers');
 const whatsappService = require('../services/whatsapp.service');
 const BaseController = require('./base.controller');
 const qrcode = require('qrcode');
@@ -487,7 +488,7 @@ class WhatsAppController extends BaseController {
                     /{sale_date}/g,
                     new Date(sale.date).toLocaleDateString()
                   );
-                  finalMessage = finalMessage.replace(/{total_amount}/g, total.toFixed(2));
+                  finalMessage = finalMessage.replace(/{total_amount}/g, wholeNumbers.money(total));
                   finalMessage = finalMessage.replace(/{company_name}/g, 'Your Company');
 
                   // Branch details
@@ -506,14 +507,14 @@ class WhatsAppController extends BaseController {
                   );
 
                   // Amount breakdown
-                  finalMessage = finalMessage.replace(/{subtotal}/g, subtotal.toFixed(2));
-                  finalMessage = finalMessage.replace(/{discount}/g, discount.toFixed(2));
-                  finalMessage = finalMessage.replace(/{tax}/g, tax.toFixed(2));
+                  finalMessage = finalMessage.replace(/{subtotal}/g, wholeNumbers.money(subtotal));
+                  finalMessage = finalMessage.replace(/{discount}/g, wholeNumbers.money(discount));
+                  finalMessage = finalMessage.replace(/{tax}/g, wholeNumbers.money(tax));
 
                   // GST breakdown
-                  finalMessage = finalMessage.replace(/{cgst}/g, totalCGST.toFixed(2));
-                  finalMessage = finalMessage.replace(/{sgst}/g, totalSGST.toFixed(2));
-                  finalMessage = finalMessage.replace(/{igst}/g, totalIGST.toFixed(2));
+                  finalMessage = finalMessage.replace(/{cgst}/g, wholeNumbers.money(totalCGST));
+                  finalMessage = finalMessage.replace(/{sgst}/g, wholeNumbers.money(totalSGST));
+                  finalMessage = finalMessage.replace(/{igst}/g, wholeNumbers.money(totalIGST));
 
                   // Items list
                   if (sale.items && sale.items.length > 0) {

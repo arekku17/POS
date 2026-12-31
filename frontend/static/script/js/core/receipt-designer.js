@@ -209,7 +209,7 @@
         var layout = contract.layoutFor(designs, format);
         var sheet = !!contract.formats[format].height;
         var currency = (typeof data.currency_type === 'string' ? data.currency_type : '') || PosnicPro.local.get('currencySign') || '';
-        var money = function (v) { return esc(currency) + ' ' + esc(Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
+        var money = function (v) { return esc(currency) + ' ' + esc(WholeNumbers.money(Number(v || 0))); };
         // Payment methods are stored in English (Cash, Card...); print them in
         // the receipt's language. A printed reference after " · " is kept.
         var methodKeys = { cash: 'lang_cash', card: 'lang_card', 'credit card': 'lang_card', 'debit card': 'lang_card',
@@ -320,7 +320,7 @@
                     if (!sheet && !compact && !columns) content += '<div class="rd-line-detail">' + esc(qty + ' ' + (item.item_unit || '') + ' × ') + money(item.item_price) + '</div>';
                     if (Number(item.item_discount) || Number(item.item_discount_percentage)) content += '<div class="rd-line-detail">' + esc(label('Discount')) + ': ' + (Number(item.item_discount_percentage) ? esc(item.item_discount_percentage) + '%' : money(item.item_discount)) + '</div>';
                     var unitCell = b.showUnit ? '<td class="rd-unit">' + esc(item.item_unit || '') + '</td>' : '';
-                    content += '</td>' + (hsnColumn ? '<td class="rd-number rd-hsn">' + esc(hsn) + '</td>' : '') + (sheet ? '<td class="rd-number rd-quantity">' + esc(qty + (b.showUnit ? '' : ' ' + (item.item_unit || ''))) + '</td>' + unitCell + '<td class="rd-number">' + money(item.item_price) + '</td>' : (columns ? '<td class="rd-number">' + Number(item.item_price || 0).toFixed(2) + '</td><td class="rd-number rd-quantity">' + esc(qty) + '</td>' : '') + unitCell) + '<td class="rd-number rd-amount">' + (columns ? Number(item.total_amount || 0).toFixed(2) : money(item.total_amount)) + '</td></tr>';
+                    content += '</td>' + (hsnColumn ? '<td class="rd-number rd-hsn">' + esc(hsn) + '</td>' : '') + (sheet ? '<td class="rd-number rd-quantity">' + esc(qty + (b.showUnit ? '' : ' ' + (item.item_unit || ''))) + '</td>' + unitCell + '<td class="rd-number">' + money(item.item_price) + '</td>' : (columns ? '<td class="rd-number">' + WholeNumbers.html(Number(item.item_price || 0)) + '</td><td class="rd-number rd-quantity">' + esc(qty) + '</td>' : '') + unitCell) + '<td class="rd-number rd-amount">' + (columns ? WholeNumbers.html(Number(item.total_amount || 0)) : money(item.total_amount)) + '</td></tr>';
                 });
                 if ((columns || sheet) && hasField('total_quantity')) content += '<tr class="rd-total-quantity"><td colspan="' + ((sheet ? 1 : hsnColumn ? 3 : 2) + (b.showRowNumbers ? 1 : 0)) + '">' + esc(label('Total Items')) + ': ' + receiptItems.length + '</td><td class="rd-number rd-quantity">' + esc(values.total_quantity) + '</td>' + (b.showUnit ? '<td></td>' : '') + (sheet ? '<td></td>' : '') + '<td></td></tr>';
                 content += '</tbody></table>';

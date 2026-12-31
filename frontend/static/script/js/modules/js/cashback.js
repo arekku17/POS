@@ -89,7 +89,7 @@ PosnicPro.cashback = {
         body.append(
           '<tr>' +
             '<td><strong>' + PosnicPro.cashback.esc(r.code) + '</strong></td>' +
-            '<td class="text-right">' + sign + (Number(r.amount) || 0).toFixed(2) + '</td>' +
+            '<td class="text-right">' + sign + WholeNumbers.html(Number(r.amount) || 0) + '</td>' +
             '<td>' + PosnicPro.cashback.esc(r.customer_name || 'Walk-in') + '</td>' +
             '<td class="small">' + PosnicPro.cashback.fmtDate(r.end_date) + '</td>' +
             '<td>' + status + '</td>' +
@@ -109,7 +109,7 @@ PosnicPro.cashback = {
       return String(x.code) === String(code);
     }) || { code: code };
     var sign = PosnicPro.cashback.sign();
-    var amount = sign + (Number(r.amount) || 0).toFixed(2);
+    var amount = sign + WholeNumbers.money(Number(r.amount) || 0);
     var expiry = PosnicPro.cashback.fmtDate(r.end_date);
     var shop = PosnicPro.local.get('branchname') || '';
 

@@ -84,7 +84,7 @@ PosnicPro.userreport = {
                         $('#view_userreport_total, #employee-sales-total').text(response.data.total);
                         var summary = response.data.summary;
                         $('#employee-sale-count').text(summary ? summary.sales : '—');
-                        $('#employee-sale-amount').text(summary ? PosnicPro.local.get('currencySign') + ' ' + $.number(summary.amount, 2) : '—');
+                        $('#employee-sale-amount').text(summary ? PosnicPro.local.get('currencySign') + ' ' + WholeNumbers.money(summary.amount || 0) : '—');
                         var rowTotal = response.data.total;
                         if (rowTotal === 0) {
                             $('.reportuser_header').hide();
@@ -115,7 +115,7 @@ PosnicPro.userreport = {
                         for (var i = 0; i < response.data.list.length; i++) {
                             var row = response.data.list[i];
                             var row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
-                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + $('<i>').text(row.user_name == null ? '' : row.user_name).html() + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">-' + currency + '&nbsp;<span class="number">' + row.refund_payment + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>' + row.sales_profit.toFixed(2) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_payment + '</span></td></tr>';
+                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + $('<i>').text(row.user_name == null ? '' : row.user_name).html() + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">-' + currency + '&nbsp;<span class="number">' + row.refund_payment + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>' + WholeNumbers.html(row.sales_profit) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_payment + '</span></td></tr>';
                             $('#view_userreport').children('tbody').append(trow);
                             $('span.number').number(true, 2);
                         }

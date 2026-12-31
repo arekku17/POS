@@ -73,7 +73,7 @@ test('the real designer previews A4, prints the same sheets and restores its lay
     assert.equal($('#sl-sample .sl-label').length, 1);
     next();
     assert.equal($('#sl-preview .sl-label').length, 24, $('#sl-status').text());
-    assert.match($('#sl-preview').text(), /£ 1.75/);
+    assert.match($('#sl-preview').text(), /£ 2/);
     assert.match($('#sl-preview').text(), /Test Shop/);
     assert.equal($('#sl-preview svg').length, 24);
     assert.ok(!$('#sl-preview style').text().includes('@page'));

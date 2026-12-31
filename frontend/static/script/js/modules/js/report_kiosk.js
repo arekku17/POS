@@ -131,10 +131,10 @@ PosnicPro.kioskreport = {
                                 if (discount > 0) {
                                     if (discountSign === '%') {
                                         discountValue = (price * discount / 100) * val.item_quantity;
-                                        discountDisplay = discount + '% (' + discountValue.toFixed(2) + ')';
+                                        discountDisplay = discount + '% (' + WholeNumbers.money(discountValue) + ')';
                                     } else {
                                         discountValue = discount * val.item_quantity;
-                                        discountDisplay = '₹ ' + discount + ' (' + discountValue.toFixed(2) + ')';
+                                        discountDisplay = '₹ ' + discount + ' (' + WholeNumbers.money(discountValue) + ')';
                                     }
                                     updatePrice = ((price * val.item_quantity) - discountValue).toFixed(2);
                                 } else {
@@ -257,31 +257,31 @@ PosnicPro.kiosksummaryreport = {
                 loader.find(".loadingSpinner:first").remove();
                 if (response.type === 'success') {
                     var data = response.data;
-                    $('#kiosk_summary_discounts').html(data.discounts.toFixed(2));
-                    $('#kiosk_summary_profit').html(data.gross_profit.toFixed(2));
-                    $('#kiosk_summary_refund').html(data.refunds.toFixed(2));
-                    $('#kiosk_summary_companyprice').html(data.cogs.toFixed(2));
+                    $('#kiosk_summary_discounts').html(WholeNumbers.html(data.discounts));
+                    $('#kiosk_summary_profit').html(WholeNumbers.html(data.gross_profit));
+                    $('#kiosk_summary_refund').html(WholeNumbers.html(data.refunds));
+                    $('#kiosk_summary_companyprice').html(WholeNumbers.html(data.cogs));
 
-                    $('#kiosk_summary_excltaxval').html(data.sales_exclude_tax.toFixed(2));
-                    $('#kiosk_summary_incltaxval').html(data.sales_include_tax.toFixed(2));
-                    $('#kiosk_summary_netkiosk').html(data.net_sales.toFixed(2));
-                    $('#kiosk_summary_netkiosktax').html(data.net_sales_tax.toFixed(2));
+                    $('#kiosk_summary_excltaxval').html(WholeNumbers.html(data.sales_exclude_tax));
+                    $('#kiosk_summary_incltaxval').html(WholeNumbers.html(data.sales_include_tax));
+                    $('#kiosk_summary_netkiosk').html(WholeNumbers.html(data.net_sales));
+                    $('#kiosk_summary_netkiosktax').html(WholeNumbers.html(data.net_sales_tax));
                     // Handle payment_mode_totals display
                     if (data.payment_mode_totals) {
                         const paymentModes = data.payment_mode_totals;
 
                         // UPI / QR
                         if (paymentModes.Upi !== undefined) {
-                            $('#kiosk_summary_qrprice').text(parseFloat(paymentModes.Upi).toFixed(2));
+                            $('#kiosk_summary_qrprice').html(WholeNumbers.html(parseFloat(paymentModes.Upi)));
                         } else {
-                            $('#kiosk_summary_qrprice').text("0.00");
+                            $('#kiosk_summary_qrprice').text("0");
                         }
 
                         // Cash
                         if (paymentModes.Cash !== undefined) {
-                            $('#kiosk_summary_cashprice').text(parseFloat(paymentModes.Cash).toFixed(2));
+                            $('#kiosk_summary_cashprice').html(WholeNumbers.html(parseFloat(paymentModes.Cash)));
                         } else {
-                            $('#kiosk_summary_cashprice').text("0.00");
+                            $('#kiosk_summary_cashprice').text("0");
                         }
                     }
 

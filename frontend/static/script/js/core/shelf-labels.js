@@ -113,9 +113,9 @@
             }
         }
         if (codeEl && position === 'inline') info.appendChild(codeEl);
-        if (showPrice) text(s.currency + ' ' + item.label_price.toFixed(item.label_currency_digits ?? 2), 'sl-price');
+        if (showPrice) text(s.currency + ' ' + WholeNumbers.money(item.label_price), 'sl-price');
         if (s.codeText && codePayload(item, s)) text(codePayload(item, s), 'sl-foot sl-code-text');
-        if (s.mrp && Number(item.mrp_price) > 0) text('MRP ' + s.currency + ' ' + Number(item.mrp_price).toFixed(item.label_currency_digits ?? 2), 'sl-foot');
+        if (s.mrp && Number(item.mrp_price) > 0) text('MRP ' + s.currency + ' ' + WholeNumbers.money(Number(item.mrp_price)), 'sl-foot');
         if (s.mfg && item.items_mfg_date) text('MFG ' + String(item.items_mfg_date).split(' ')[0], 'sl-foot');
         if (s.exp && item.items_expiry_date) text('EXP ' + String(item.items_expiry_date).split(' ')[0], 'sl-foot');
         if (s.shop) text(s.shop, 'sl-shop');
@@ -545,7 +545,7 @@
                 if ($(event.target).closest('input,label,button,a,select,textarea').length) return;
                 checked.prop('checked', !checked.prop('checked')).trigger('change');
             });
-            var money = Number.isFinite(e.item.label_price) ? (root.PosnicPro.local.get('currencySign') || '') + ' ' + e.item.label_price.toFixed(e.item.label_currency_digits ?? 2) : '—';
+            var money = Number.isFinite(e.item.label_price) ? (root.PosnicPro.local.get('currencySign') || '') + ' ' + WholeNumbers.money(e.item.label_price) : '—';
             var copies = $('<input type="number" min="1" max="999" class="sl-input">').val(e.copies).attr('aria-label', t('lang_print_copies', 'Copies') + ' ' + e.item.name);
             copies.on('change', function () { e.copies = Number(this.value); state.page = 0; state.furthestStep = 0; refresh(); });
             row.append(checked, name, $('<div class="sl-product-price">').text(money), copies); body.append(row);

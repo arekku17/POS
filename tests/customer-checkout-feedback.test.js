@@ -22,7 +22,7 @@ test('previous account balance shows signed ledger values, does not overwrite te
   calls[0].ok({type:'success',data:{pending:100,wallet:0}});
   assert.doesNotMatch($('.sale-customer-account').text(),/100/);
   calls[1].ok({type:'success',data:{pending:-5,wallet:0}});
-  assert.match($('.sale-customer-account').first().text(),/EGP -5.00/);
+  assert.match($('.sale-customer-account').first().text(),/EGP -5/);
   assert.equal($('.sale-customer-account a').first().attr('href'),'#/customers/'+second);
   assert.equal($('#Partial_amount').val(),'175');
   w.PosnicPro.sales.refreshCustomerAccount();calls[2].fail();
@@ -57,7 +57,7 @@ test('missing product discounts render zero and valid percentage/amount discount
   const b=sales.indexOf('        /*',a);
   for(const [fields,display,discount] of [[{},'0%',0],[{discount_percentage:'10'},'10%',2],[{discount_amount:'3'},'EGP3',3]]) {
    w.params={selling_price:20,...fields};w.eval(sales.slice(a,b));
-   assert.equal(w.discountDisplay,display);assert.equal(w.Discount,discount);
+   assert.equal(w.discountDisplay.replace(/<[^>]+>/g,''),display);assert.equal(w.Discount,discount);
   }
  } finally {dom.window.close();}
 });

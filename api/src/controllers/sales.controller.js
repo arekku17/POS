@@ -1,4 +1,5 @@
 const { reportableSales } = require('../helpers/reportable-sales');
+const wholeNumbers = require('../utils/whole-numbers');
 // src/controllers/sales_controller.js
 const BaseController = require('./base.controller');
 const { clientIp } = require('../utils/client-ip');
@@ -1851,7 +1852,7 @@ class SalesController extends BaseController {
         amount_without_tax: roundToTwo(data.amount_without_tax),
         round_off_total: 0,
         payment_modes_with_amounts: Array.from(data.payment_modes).map(
-          (mode) => `${mode} ₹ ${roundToTwo(data.total_amount).toFixed(2)}`
+          (mode) => `${mode} ₹ ${wholeNumbers.money(roundToTwo(data.total_amount))}`
         ),
       }));
 
@@ -2170,7 +2171,7 @@ class SalesController extends BaseController {
         }
       }
 
-      const formatMoney = (value) => `${currency} ${(Number(value) || 0).toFixed(2)}`;
+      const formatMoney = (value) => `${currency} ${wholeNumbers.money(value)}`;
       const writeMoney = (value, x, y, options = {}, isBold = false) => {
         doc.font(isBold ? currencyBoldFont : currencyFont).text(formatMoney(value), x, y, {
           align: 'right',
@@ -4524,7 +4525,7 @@ class SalesController extends BaseController {
         const qty = roundToTwo(entry.total_qty || 0);
         return {
           name: entry._id || 'Unnamed Item',
-          amount: `${currencySymbol} ${total.toFixed(2)} (Qty : ${qty})`,
+          amount: `${currencySymbol} ${wholeNumbers.money(total)} (Qty : ${qty})`,
         };
       });
 
@@ -6007,8 +6008,8 @@ class SalesController extends BaseController {
         y = doc.y;
         doc.text(item.item_name || 'Item', 50, y);
         doc.text(item.quantity.toString(), 250, y);
-        doc.text(item.price.toFixed(2), 350, y);
-        doc.text((item.quantity * item.price).toFixed(2), 450, y);
+        doc.text(wholeNumbers.money(item.price), 350, y);
+        doc.text(wholeNumbers.money(item.quantity * item.price), 450, y);
         doc.moveDown();
       });
 
@@ -6016,15 +6017,15 @@ class SalesController extends BaseController {
       doc.moveDown();
       doc.fontSize(12);
       if (sale.subtotal) {
-        doc.text(`Subtotal: ${sale.subtotal.toFixed(2)}`, { align: 'right' });
+        doc.text(`Subtotal: ${wholeNumbers.money(sale.subtotal)}`, { align: 'right' });
       }
       if (sale.discount) {
-        doc.text(`Discount: ${sale.discount.toFixed(2)}`, { align: 'right' });
+        doc.text(`Discount: ${wholeNumbers.money(sale.discount)}`, { align: 'right' });
       }
       if (sale.tax) {
-        doc.text(`Tax: ${sale.tax.toFixed(2)}`, { align: 'right' });
+        doc.text(`Tax: ${wholeNumbers.money(sale.tax)}`, { align: 'right' });
       }
-      doc.text(`Total: ${sale.items_total.toFixed(2)}`, { align: 'right' });
+      doc.text(`Total: ${wholeNumbers.money(sale.items_total)}`, { align: 'right' });
 
       // Footer
       doc.moveDown(2);

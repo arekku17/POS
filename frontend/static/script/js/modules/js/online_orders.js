@@ -42,7 +42,7 @@ PosnicPro.onlineorders = {
         /* The shop's own sign, not a hardcoded rupee: this product sells in
            Nairobi too. */
         var money = function (amount) {
-            return (PosnicPro.local.get('currencySign') || '') + (Number(amount) || 0).toFixed(2);
+            return (PosnicPro.local.get('currencySign') || '') + WholeNumbers.money(Number(amount) || 0);
         };
 
         /*

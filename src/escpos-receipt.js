@@ -796,8 +796,9 @@ function renderSale(sale, options = {}, renderer) {
    * narrows the item name column, which wraps; it cannot overflow the line.
    */
   const symbol = sale.currency ? String(sale.currency) : '';
-  const digits = Number.isInteger(sale.currencyDigits) && sale.currencyDigits >= 0 && sale.currencyDigits <= 4 ? sale.currencyDigits : 2;
-  const money = (n) => symbol + Number(n || 0).toFixed(digits);
+  // Whole, with a comma for thousands, like every other ticket and screen.
+  const whole = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const money = (n) => symbol + whole(n);
 
   /*
    * The logo goes above the name, where a letterhead goes.
@@ -881,7 +882,7 @@ function renderSale(sale, options = {}, renderer) {
     (sale.items || []).map((it) => ({
       name: it.name,
       hsn: it.hsn,
-      rate: it.rate,
+      rate: it.rate == null || it.rate === '' ? it.rate : whole(it.rate),
       qty: it.qty,
       amount: money(it.amount),
     })),

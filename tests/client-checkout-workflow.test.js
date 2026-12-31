@@ -49,7 +49,7 @@ for (const accept of [true, false]) test('nearby measured amount requires confir
   w.eval(source.slice(start, source.indexOf('\n});', start) + 4));
   w.$('.sale-weight-amount').trigger('click');
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(calls.length, 2); assert.match(calls[1].text, /98\.80/);
+  assert.equal(calls.length, 2); assert.match(calls[1].text, /99/);
   assert.equal(recalculated, accept ? 1 : 0);
   assert.equal(w.$('#touchsale_item_qtya').val(), accept ? '1.900' : '1');
   dom.window.close();
@@ -126,12 +126,12 @@ test('compact weighing popup defaults to scale, supports manual amount and confi
     await new Promise(r=>setTimeout(r,20));
     assert.equal(w.$('#weigh_quantity').prop('readOnly'),true);
     assert.equal(w.$('#weigh_quantity').val(),'1.900');
-    assert.match(w.document.body.textContent,/95.00/);
+    assert.match(w.document.body.textContent,/95/);
     w.$('[data-weigh-mode="amount"]').click();w.$('#weigh_amount').val('100').trigger('input');
     assert.match(w.$('#weigh_target').text(),/2.000 kg/);
     w.$('[data-weigh-source="manual"]').click();assert.equal(w.$('#weigh_quantity').prop('readOnly'),false);
     w.$('#weigh_quantity').val('1.905').trigger('input');w.swal.clickConfirm();
-    await new Promise(r=>setTimeout(r,20));assert.match(w.document.body.textContent,/Confirm actual amount/);assert.match(w.document.body.textContent,/95.25/);
+    await new Promise(r=>setTimeout(r,20));assert.match(w.document.body.textContent,/Confirm actual amount/);assert.match(w.document.body.textContent,/95/);
     w.swal.clickConfirm();assert.equal(await pending,1.905);
   } finally {dom.window.close();}
 });

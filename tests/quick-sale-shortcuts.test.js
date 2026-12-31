@@ -144,7 +144,7 @@ test('T with an empty pad charges the cart as card (Tarjeta)', async () => {
         await wait(20);
         press(w, w.document.getElementById('quick_sale_amount'), 'T');
         await wait(100);
-        assert.deepEqual(saved, [{ mode: 'Tarjeta', partial: '80.00', tendered: '80.00', print: true }]);
+        assert.deepEqual(saved, [{ mode: 'Tarjeta', partial: '80', tendered: '80', print: true }]);
     } finally {
         dom.window.close();
     }

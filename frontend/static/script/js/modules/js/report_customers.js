@@ -283,14 +283,14 @@ PosnicPro.customeroutstandingreport = {
                                 ? '<span class="text-muted" style="cursor: not-allowed; opacity: 0.6;" title="Customer Deleted" data-t-title="lang_customer_deleted">' + row.name + ' (Deleted)</span>'
                                 : '<a href="#/customerreport/' + row.id + '"><i data-toggle="tooltip" class="table_model_item mobile_tooltip" title="View Details" data-t-title="lang_view_details_2">' + row.name + '</i></a>';
                             
-                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + customerNameCell + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + row.credit.toFixed(2) + '</td> <td class="text-right">' + currency + '&nbsp;<span>-' + row.debit.toFixed(2) + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + row.wallet.toFixed(2) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>-' + row.pending.toFixed(2) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>-' + row.due.toFixed(2) + '</span></td></tr>';
+                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + customerNameCell + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + WholeNumbers.html(row.credit) + '</td> <td class="text-right">' + currency + '&nbsp;<span>-' + WholeNumbers.html(row.debit) + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + WholeNumbers.html(row.wallet) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>-' + WholeNumbers.html(row.pending) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span>-' + WholeNumbers.html(row.due) + '</span></td></tr>';
                             due += row.due;
                             pending += row.pending;
                             $('#view_customeroutstandingreport').children('tbody').append(trow);
                             $('span.number').number(true, 2);
                         }
-                        $('.customer_outstanding_salepending').text('-' + pending.toFixed(2));
-                        $('.customer_outstanding_overalldue').text('-' + due.toFixed(2));
+                        $('.customer_outstanding_salepending').text('-' + WholeNumbers.money(pending));
+                        $('.customer_outstanding_overalldue').text('-' + WholeNumbers.money(due));
                     } else {
                         var customeroutstandingreport = [];
                         data = response.data.list;

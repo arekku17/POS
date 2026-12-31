@@ -58,7 +58,7 @@
         $('#payment-correction').remove();
         const factor = data.money.factor, digits = data.money.currencyDigits;
         const total = data.payments.reduce((n, r) => n + Math.round(r.amount * factor), 0);
-        const money = n => (PosnicPro.local.get('currencySign') || '') + ' ' + (n / factor).toFixed(digits);
+        const money = n => (PosnicPro.local.get('currencySign') || '') + ' ' + WholeNumbers.money(n / factor);
         const breakdown = rows => rows.map(r => esc(r.method) + ' ' + esc(money(Math.round(r.amount * factor)))).join(' + ');
         let selected = data.payments.length > 1 ? 'Mixed' : (data.methods.find(m => m.toLowerCase() === data.payments[0].method.toLowerCase()) || data.payments[0].method);
         let reason = '', request = null, busy = false;
@@ -152,7 +152,7 @@
             $audit.find('summary').text(t('Correct recorded bill'));
             sale.paid_bill_corrections.slice().reverse().forEach(entry => {
                 $('<p class="mt-3 mb-0">').text(new Date(entry.at).toLocaleString() + ' · ' + entry.actor + ' · ' + entry.reason).appendTo($audit.find('div'));
-                $('<p>').text(entry.before.sales_total + ' → ' + entry.after.sales_total + ' · ' + entry.after.payment_mode).appendTo($audit.find('div'));
+                $('<p>').text(WholeNumbers.money(entry.before.sales_total) + ' → ' + WholeNumbers.money(entry.after.sales_total) + ' · ' + entry.after.payment_mode).appendTo($audit.find('div'));
             });
             $('#sales_doc .doc-scroll').prepend($audit);
         }
@@ -176,7 +176,7 @@
         before = before.recorded_bill || before;
         $('#paid-bill-review').remove();
         const $modal = $('<div id="paid-bill-review" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="paid-bill-review-title"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h4 id="paid-bill-review-title"><lang class="lang_paid_bill_review">Correct recorded bill</lang></h4><button type="button" class="btn btn-light" data-dismiss="modal" aria-label="Close" data-t-aria-label="lang_close_title">×</button></div><div class="modal-body"><p><lang class="lang_paid_bill_no_movement">This changes a wrongly recorded bill and payment. No money is collected or refunded.</lang></p><p class="bill-before"></p><p class="bill-after"></p><p><lang class="lang_paid_bill_use_return">If the original money was actually collected, use Return items to record the refund instead.</lang></p><label for="paid-bill-reason"><lang class="lang_pc_reason_for_correction">Reason for correction</lang></label><textarea id="paid-bill-reason" class="form-control" rows="3" maxlength="300"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-light" data-dismiss="modal"><lang class="lang_pc_cancel">Cancel</lang></button><button type="button" class="btn btn-primary" data-save-correction disabled><lang class="lang_pc_save_correction">Save correction</lang></button></div></div></div></div>');
-        const money = amount => (PosnicPro.local.get('currencySign') || '') + ' ' + Number(amount).toFixed(2);
+        const money = amount => (PosnicPro.local.get('currencySign') || '') + ' ' + WholeNumbers.money(Number(amount));
         $modal.find('.bill-before').text(t('Previously recorded') + ': ' + money(before.sales_total));
         $modal.find('.bill-after').text(t('Corrected bill') + ': ' + money(after.sales_total) + ' · ' + after.payment_mode);
         $modal.find('textarea').on('input', function () { $modal.find('[data-save-correction]').prop('disabled', $(this).val().trim().length < 3); });

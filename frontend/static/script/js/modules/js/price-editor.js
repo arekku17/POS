@@ -326,7 +326,7 @@
       .join("");
   }
   function number(n) {
-    return Number(n || 0).toFixed(2);
+    return WholeNumbers.money(n || 0);
   }
   function count() {
     var total = Object.keys(draft).length;
@@ -389,7 +389,7 @@
             .css({ minHeight: "44px", minWidth: "110px", maxWidth: "170px" })
             .attr("aria-label", fields[f] + " for " + it.name)
             .attr("data-price-field", f)
-            .val(change ? change.value : number(it[f]));
+            .val(change ? change.value : WholeNumbers.field(it[f] || 0));
           var old = $('<small class="d-block">').text(
             change ? "Was " + number(change.old) : "",
           );

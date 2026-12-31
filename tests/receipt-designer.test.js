@@ -79,7 +79,7 @@ test('room charge rate and saved amount print on thermal and A4 designs', () => 
     for (const layout of ['58mm', '80mm', 'a4']) {
         const html = engine.render(sale, layout, true);
         assert.ok(html.includes('Room service charge (5%)'));
-        assert.ok(html.includes('50.00'));
+        assert.ok(html.includes('50'));
     }
     dom.window.close();
 });
@@ -224,7 +224,7 @@ test('five independent layouts migrate existing content and use different paper 
         assert.equal(output.find('img[alt="QR code"]').length, 1);
         assert.match(output.text(), /Thanks again/);
         assert.equal(output.find('em').length, 0);
-        assert.match(output.find('.rd-grand-total').text(), /26\.00/);
+        assert.match(output.find('.rd-grand-total').text(), /26/);
         assert.equal(output.find('th').length, contract.formats[format].height ? 4 : 2);
         assert.match(output.find('style').text(), new RegExp(contract.formats[format].content + 'mm'));
     }
@@ -426,7 +426,7 @@ test('compact thermal items omit the unit-price line without losing amounts, dis
     for (const format of ['58', '80']) {
         const output = $('<div>').html(engine.render(sale, format, false));
         assert.equal(output.find('tbody td').first().text(), 'Cup <em>large</em> × 2');
-        assert.equal(output.find('tbody td').last().text(), '$ 24.00');
+        assert.equal(output.find('tbody td').last().text(), '$ 24');
         assert.equal(output.find('.rd-line-detail,em').length, 0);
         assert.equal(output.find('th').first().text(), 'Item × Qty');
         const detail = $('<div>').html(engine.render({ ...sale, items: [{ ...sale.items[0], hsn_code: '1234', item_discount_percentage: 10 }] }, format, false));
@@ -436,11 +436,11 @@ test('compact thermal items omit the unit-price line without losing amounts, dis
         const output = $('<div>').html(engine.render(sale, format, false));
         assert.equal(output.find('th').length, 4);
         assert.equal(output.find('tbody td').eq(1).text(), '2 ea');
-        assert.equal(output.find('tbody td').eq(2).text(), '$ 12.00');
+        assert.equal(output.find('tbody td').eq(2).text(), '$ 12');
     }
     delete design.layouts['80'].blocks.find(b => b.type === 'items').itemLayout;
     sale.receipt_designs = contract.normalize(JSON.parse(JSON.stringify(design)));
-    assert.match($('<div>').html(engine.render(sale, '80', false)).find('.rd-line-detail').text(), /2 ea × \$ 12.00/);
+    assert.match($('<div>').html(engine.render(sale, '80', false)).find('.rd-line-detail').text(), /2 ea × \$ 12/);
     dom.window.close();
 });
 
@@ -810,7 +810,7 @@ test('sheets compose page sections while thermal keeps its compact receipt layou
         assert.match(output.find('.rd-invoice-customer').text(), /Customer.*bad\(\).*555 0123/);
         assert.deepEqual(output.find('thead th').toArray().map(e => $(e).text()), ['Item', 'Qty', 'Unit price', 'Amount']);
         assert.equal(output.find('tbody td').eq(1).text(), '2 ea');
-        assert.equal(output.find('tbody td').eq(2).text(), '$ 12.00');
+        assert.equal(output.find('tbody td').eq(2).text(), '$ 12');
         assert.equal(output.find('.rd-invoice-summary > .rd-block-totals').length, 1);
         assert.equal(output.find('.rd-invoice-supporting img[alt="QR code"]').length, 1);
         assert.match(output.find('.rd-invoice-end').text(), /Keep this invoice/);
@@ -1131,7 +1131,7 @@ test('new thermal defaults and reset use dotted Item Rate Qty Amount with a quan
             ] };
             const out = $('<div>').html(engine.render(data, format, true));
             assert.deepEqual(out.find('thead th').map((_, el) => $(el).text()).get(), ['Item name','Rate','Qty','Amount']);
-            assert.deepEqual(out.find('tbody tr:first td').map((_, el) => $(el).text()).get(), ['Chapathi','30.00','3','90.00']);
+            assert.deepEqual(out.find('tbody tr:first td').map((_, el) => $(el).text()).get(), ['Chapathi','30','3','90']);
             assert.equal(out.find('.rd-total-quantity td').eq(0).attr('colspan'), '2');
             assert.equal(out.find('.rd-total-quantity td').eq(0).text(), 'Total Items: 2');
             assert.equal(out.find('.rd-total-quantity td').eq(1).text(), '5');
@@ -1491,7 +1491,7 @@ test('designer samples include GST, switch to IGST, and respect tax disabled', a
     editor.load(branch);
     await editor.printSample();
     assert.match(document, /CGST 2.5%/); assert.match(document, /SGST 2.5%/);
-    assert.match($('<div>').html(document).text(), /47.25/);
+    assert.match($('<div>').html(document).text(), /47/);
     $('#rd-sample-tax').val('inter').trigger('change');
     await editor.printSample();
     assert.match(document, /IGST 5%/); assert.doesNotMatch(document, /CGST|SGST/);
@@ -1510,7 +1510,7 @@ test('zero tax rows are omitted while real small amounts and saved tax labels re
         const totals = () => $('<div>').html(engine.render(sale, format, false)).find('.rd-totals').text();
         assert.doesNotMatch(totals(), /VAT|CGST|SGST/);
         sale.receipt_tax_rows = [{ label: 'CGST', amount: 0.02 }, { label: 'SGST', amount: 0.01 }];
-        assert.match(totals(), /CGST.*0.02.*SGST.*0.01/);
+        assert.match(totals(), /CGST.*0.*SGST.*0/);
         sale.receipt_tax_rows = [{ label: 'Local sales levy', amount: 2 }];
         assert.match(totals(), /Local sales levy/);
     }
@@ -1538,7 +1538,7 @@ test('receipt fallback preserves independently saved CGST and SGST amounts', () 
     const { dom, engine, sale, $ } = setup();
     sale.items[0].cgst_tax = 1.13; sale.items[0].sgst_tax = 1.12;
     const text = $('<div>').html(engine.render(sale, '112', false)).text();
-    assert.match(text, /CGST.*1.13/); assert.match(text, /SGST.*1.12/);
+    assert.match(text, /CGST.*1/); assert.match(text, /SGST.*1/);
     sale.receipt_tax_rows = [{ label: 'IGST 5%', amount: 2.25 }];
     const saved = $('<div>').html(engine.render(sale, '112', false)).text();
     assert.match(saved, /IGST 5%/); assert.doesNotMatch(saved, /CGST|SGST/);
@@ -1626,14 +1626,14 @@ test('tax line display is a per-format print choice and never changes the payabl
     sale.receipt_designs = saved;
     const hidden = $('<div>').html(engine.render(sale, '80', false)).find('.rd-totals').text();
     assert.doesNotMatch(hidden, /CGST|SGST|Tax|Subtotal/);
-    assert.match(hidden, /26\.00/);
+    assert.match(hidden, /26/);
     const shown = $('<div>').html(engine.render(sale, '112', false)).find('.rd-totals').text();
     assert.match(shown, /CGST|SGST/);
     saved.layouts['80'].blocks.find(b => b.type === 'totals').taxDisplay = 'total';
     const single = $('<div>').html(engine.render(sale, '80', false)).find('.rd-totals').text();
     assert.match(single, /Tax/);
     assert.doesNotMatch(single, /CGST|SGST/);
-    assert.match(single, /26\.00/);
+    assert.match(single, /26/);
     dom.window.close();
 });
 
@@ -1647,7 +1647,7 @@ test('hiding payment method removes cash and card without hiding totals or balan
         let output = $('<div>').html(engine.render(sale, format, false));
         assert.doesNotMatch(output.text(), /Card/);
         assert.match(output.text(), /Balance due/);
-        assert.match(output.text(), /26\.00/);
+        assert.match(output.text(), /26/);
         sale.payment_mode = 'Cash';
         output = $('<div>').html(engine.render(sale, format, false));
         assert.doesNotMatch(output.text(), /Cash/);

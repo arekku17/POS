@@ -90,7 +90,7 @@ PosnicPro.categories = {
         var esc = function (t) { return $('<span>').text(t == null ? '' : t).html(); };
         var currency = PosnicPro.local.get('currencySign');
         var discount = (Number(r.discount_amount) > 0)
-            ? currency + ' ' + r.discount_amount
+            ? currency + ' ' + WholeNumbers.html(r.discount_amount)
             : (Number(r.discount_percentage) > 0 ? r.discount_percentage + ' %' : '-');
         var shape = r.tile_shape === 'circle' ? 'border-radius:50%;' : 'border-radius:8px;';
         var ground = r.tile_color || 'var(--theme-secondary-color, #8896ab)';
@@ -145,14 +145,14 @@ PosnicPro.categories = {
                     + '<td>' + esc(r.sales_id) + '</td>'
                     + '<td class="q-muted">' + esc(r.string_date ? PosnicPro.convertDate(r.string_date) : '') + '</td>'
                     + '<td>' + esc(r.sale_process || 'Add') + '</td>'
-                    + '<td class="text-right">' + esc(/^[A-Z]{3}$/.test(r.currencyCode || '') ? r.currencyCode : cur) + '&nbsp;' + (Number(r.items_total) || 0).toFixed(Number.isInteger(r.currencyDigits) && r.currencyDigits >= 0 && r.currencyDigits <= 4 ? r.currencyDigits : 2) + '</td>'
+                    + '<td class="text-right">' + esc(/^[A-Z]{3}$/.test(r.currencyCode || '') ? r.currencyCode : cur) + '&nbsp;' + WholeNumbers.html(Number(r.items_total) || 0, Number.isInteger(r.currencyDigits) && r.currencyDigits >= 0 && r.currencyDigits <= 4 ? r.currencyDigits : 2) + '</td>'
                     + '</tr>';
             }).join('');
             var summary = Array.isArray(response.data.currency_totals) ? response.data.currency_totals.map(function (group) {
                 var code = /^[A-Z]{3}$/.test(group.currencyCode || '') ? group.currencyCode : cur;
                 var digits = Number.isInteger(group.currencyDigits) && group.currencyDigits >= 0 && group.currencyDigits <= 4 ? group.currencyDigits : 2;
-                return code + ' ' + (Number(group.total) || 0).toFixed(digits);
-            }).join(' · ') || cur + ' 0.00' : cur + ' ' + (value != null ? value.toFixed(2) : pageValue.toFixed(2));
+                return code + ' ' + WholeNumbers.money(Number(group.total) || 0);
+            }).join(' · ') || cur + ' 0' : cur + ' ' + (value != null ? WholeNumbers.money(value) : WholeNumbers.money(pageValue));
             $('#cg_doc_stats').append(
                 '<div class="s-stat"><div class="s-stat-value">' + total + '</div>'
                 + '<div class="s-stat-label">' + (total === 1 ? PosnicPro.i18n.t('lang_newsale_title', 'Sale') : PosnicPro.i18n.t('lang_rgrp_sales', 'Sales')) + '</div></div>'
@@ -255,7 +255,7 @@ PosnicPro.categories = {
                         + esc(String(r.name || '?').trim().charAt(0).toUpperCase()) + '</span>';
                 }
                 var discount = (Number(r.discount_amount) > 0)
-                    ? currency + ' ' + r.discount_amount
+                    ? currency + ' ' + WholeNumbers.html(r.discount_amount)
                     : (Number(r.discount_percentage) > 0 ? r.discount_percentage + ' %' : '-');
                 var count = (r.items_count == null) ? '-'
                     : (Number(r.items_count) === 1 ? '1 item' : r.items_count + ' items');
@@ -461,7 +461,7 @@ PosnicPro.categories = {
         if (data.discount_amount > 0) {
             var currency = PosnicPro.local.get('currencySign');
             $('.category-discount-title').html(currency);
-            $('.category-discount-value').html(data.discount_amount);
+            $('.category-discount-value').html(WholeNumbers.html(data.discount_amount));
         } else if (data.discount_amount === 0 && data.discount_percentage === 0) {
             $('.category-discount-value').html('0');
         } else {
@@ -572,7 +572,7 @@ PosnicPro.categories = {
             $('#category_discount_amount').removeAttr('disabled', 'disabled').show().val(PosnicPro.local.get('setting-discount-amount'));
         } else {
             $("#radio_category_discount_percentage").prop('checked', 'checked');
-            $('#category_discount_amount').attr('disabled', 'disabled').addClass('bg-white').hide().val('0.00');
+            $('#category_discount_amount').attr('disabled', 'disabled').addClass('bg-white').hide().val('0');
             $('#category_discount_percentage').removeAttr('disabled', 'disabled').show().val(PosnicPro.local.get('setting-discount-percentage'));
         }
     },
@@ -767,7 +767,7 @@ PosnicPro.categorydetails = {
 
                         let row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
                         let updateDate = PosnicPro.convertDate(row.string_date);
-                        let trow = '<tr> <td scope="row" data-label="#">' + row_no + '</td> <td data-label="Sale">' + row.sales_id + '</td> <td class="export-date" data-label="Date">' + updateDate + '</td> <td class="text-center" data-label="Process"><span class="' + process_class + '">' + (row.sale_process || 'Add') + '</span></td> <td class="text-center text-danger" data-label="Return qty">' + returnQty + '</td> <td class="text-right text-danger" data-label="Return total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + (Number(row.items_return_total) || 0).toFixed(Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td><td class="text-center text-success" data-label="Qty">' + salesQty + '</td><td class="text-right text-success" data-label="Total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + (Number(row.items_total) || 0).toFixed(Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td></tr>';
+                        let trow = '<tr> <td scope="row" data-label="#">' + row_no + '</td> <td data-label="Sale">' + row.sales_id + '</td> <td class="export-date" data-label="Date">' + updateDate + '</td> <td class="text-center" data-label="Process"><span class="' + process_class + '">' + (row.sale_process || 'Add') + '</span></td> <td class="text-center text-danger" data-label="Return qty">' + returnQty + '</td> <td class="text-right text-danger" data-label="Return total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + WholeNumbers.html(Number(row.items_return_total) || 0, Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td><td class="text-center text-success" data-label="Qty">' + salesQty + '</td><td class="text-right text-success" data-label="Total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + WholeNumbers.html(Number(row.items_total) || 0, Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td></tr>';
                         $('#view_categorydetails').children('tbody').append(trow);
                     }
                     let total = 0;
@@ -796,15 +796,15 @@ PosnicPro.categorydetails = {
                         response.data.return_amount !== undefined && response.data.return_amount !== null
                             ? Number(response.data.return_amount)
                             : returnTotalValue;
-                    $('.category_details_saletotalvalue').html(catSaleValue.toFixed(2));
-                    $('.category_details_returntotalvalue').html(catReturnValue.toFixed(2));
+                    $('.category_details_saletotalvalue').html(WholeNumbers.html(catSaleValue));
+                    $('.category_details_returntotalvalue').html(WholeNumbers.html(catReturnValue));
                     // Complete totals grouped by saved bill currency.
                     if (Array.isArray(response.data.currency_totals)) {
                         const formatTotals = field => response.data.currency_totals.map(group => {
                             const label = /^[A-Z]{3}$/.test(group.currencyCode || '') ? group.currencyCode : currency;
                             const digits = Number.isInteger(group.currencyDigits) && group.currencyDigits >= 0 && group.currencyDigits <= 4 ? group.currencyDigits : 2;
-                            return label + ' ' + (Number(group[field]) || 0).toFixed(digits);
-                        }).join(' · ') || currency + ' 0.00';
+                            return label + ' ' + WholeNumbers.money(Number(group[field]) || 0);
+                        }).join(' · ') || currency + ' 0';
                         $('.category_details_saletotalvalue').text(formatTotals('total'));
                         $('.category_details_returntotalvalue').text(formatTotals('return_total'));
                     }

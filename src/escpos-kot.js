@@ -194,8 +194,7 @@ function renderKitchenTicket(ticket = {}, options = {}) {
     const worth = item && item.priced_at_table;
     if (worth !== undefined && worth !== null && Number(worth) > 0) {
       const amount = Number(worth);
-      const digits = Number.isInteger(ticket.money?.currencyDigits) ? ticket.money.currencyDigits : 2;
-      const shown = Number.isInteger(amount) ? String(amount) : amount.toFixed(digits);
+      const shown = amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
       /* Bold like the name, because on these lines the amount IS part of what
          to cook. r.line takes no options - bold is set around it, the way the
          name line above does it. */

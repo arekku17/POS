@@ -25,25 +25,25 @@ const report = (over) => Object.assign({
 test('sizes of a product are one line with their total', () => {
   const doc = _slipDoc(report());
   assert.deepStrictEqual(doc.sections[0].rows, [
-    { label: '6 Playera', value: '$1000.00' },
-    { label: '1 Gorra', value: '$95.00' },
+    { label: '6 Playera', value: '$1,000' },
+    { label: '1 Gorra', value: '$95' },
   ]);
 });
 
 test('each payment method has one total', () => {
   const pay = _slipDoc(report()).sections[2];
   assert.deepStrictEqual(pay.rows, [
-    { label: 'Efectivo', value: '$600.00' },
-    { label: 'Tarjeta', value: '$495.00' },
+    { label: 'Efectivo', value: '$600' },
+    { label: 'Tarjeta', value: '$495' },
   ]);
-  assert.strictEqual(pay.total.value, '$1095.00');
+  assert.strictEqual(pay.total.value, '$1,095');
 });
 
 test('nothing is left to fill in, on any rail', () => {
   const doc = _slipDoc(report());
   assert.ok(!doc.sections.some((s) => s.type === 'blanks'));
   const text = renderReport(doc, { paperWidth: '58' }).toString('latin1');
-  assert.match(text, /6 Playera +\$1000\.00/);
+  assert.match(text, /6 Playera +\$1,000/);
   assert.doesNotMatch(text, /Firma|Fondo|Entregado|\.{6}/);
 });
 

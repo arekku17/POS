@@ -25,7 +25,7 @@ test('payment buttons require an explicit click and complete the native sale onl
   $('#ask_checkout_payment button').first().trigger('click');
   ui.completeCheckout('Cash');
   assert.equal(submitted(), 1);
-  assert.equal($('#Partial_amount').val(), '450.00');
+  assert.equal($('#Partial_amount').val(), '450');
   assert.equal($('#Cash').prop('checked'), true);
   assert.equal(ui.checkout.print, true);
 });
@@ -57,5 +57,5 @@ test('split tender quick payment clears other amounts before recording the selec
   $('#payment_id').html('<div class="payment-method-card"><button class="btn-payment-method"><input id="Cash" class="payment_mode"></button><input class="payment-amount-input" value="200"></div><div class="payment-method-card"><button class="btn-payment-method"><input id="Card" class="payment_mode"></button><input class="payment-amount-input" value="250"></div>');
   ui.completeCheckout('Cash');
   assert.equal(submitted(), 1);
-  assert.deepEqual($('.payment-amount-input').map(function () { return $(this).val(); }).get(), ['450.00', '0.00']);
+  assert.deepEqual($('.payment-amount-input').map(function () { return $(this).val(); }).get(), ['450', '0']);
 });

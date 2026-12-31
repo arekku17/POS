@@ -66,7 +66,7 @@
             var tax = amount(value * config.service_tax_percent / 100);
             charges.push({ name: 'Service charge (' + config.service_percent + '%)', amount: value, taxed: tax > 0,
                 tax_amount: tax, tax_name: 'Service charge tax', source: 'outlet' });
-            $('#billing_outlet_charge').text('Service charge ' + config.service_percent + '%: ' + value.toFixed(2) + (tax ? ' + tax ' + tax.toFixed(2) : ''));
+            $('#billing_outlet_charge').text('Service charge ' + config.service_percent + '%: ' + WholeNumbers.money(value) + (tax ? ' + tax ' + WholeNumbers.money(tax) : ''));
         } else $('#billing_outlet_charge').empty();
         PosnicPro.sales.charges = charges;
     };
@@ -155,7 +155,7 @@
         }).on('click', '#billing_report', function () {
             $('#billing_print').prop('disabled', true); $('#billing_report_body').text('Loading…');
             request('/summary', { day: $('#billing_day').val() }).then(function (r) {
-                var money = function (v) { return (v / Math.pow(10, r.currencyDigits)).toLocaleString(undefined, { minimumFractionDigits: r.currencyDigits, maximumFractionDigits: r.currencyDigits }); };
+                var money = function (v) { return WholeNumbers.money(v / Math.pow(10, r.currencyDigits)); };
                 var html = '<h3>' + escape(r.branch) + ' - Daily outlet summary</h3><p>' + escape(r.day + ' · ' + r.timezone + ' · ' + r.currency) + '</p><table class="table"><thead><tr><th><lang class="lang_outlet">Outlet</lang></th><th><lang class="lang_bills">Bills</lang></th><th><lang class="lang_rgrp_sales">Sales</lang></th><th><lang class="lang_refund">Refunds</lang></th><th><lang class="lang_po_outstanding">Outstanding</lang></th></tr></thead><tbody>';
                 r.outlets.concat([{ name: 'Total', bills: r.bills, sales: r.sales, refunds: r.refunds, outstanding: r.outstanding }]).forEach(function (o) { html += '<tr><td>' + escape(o.name) + '</td><td>' + o.bills + '</td><td>' + money(o.sales) + '</td><td>' + money(o.refunds) + '</td><td>' + money(o.outstanding) + '</td></tr>'; });
                 html += '</tbody></table><h4><lang class="lang_payments_recorded_against_these_bills">Payments recorded against these bills</lang></h4><table class="table">';

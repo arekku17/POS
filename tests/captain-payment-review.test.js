@@ -54,7 +54,7 @@ for (const closeReceipt of [false, true]) test('desktop guest payment preserves 
   const input=w.document.querySelector('#cp-received');input.value='120';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   w.document.querySelector('[data-action=record]').click();
   assert.equal(requests.filter(r=>r.url.endsWith('/record')).length,0);
-  assert.match(w.document.querySelector('.cp-review').textContent,/20\.00/);
+  assert.match(w.document.querySelector('.cp-review').textContent,/20/);
   w.dispatchEvent(new w.Event('captain:back',{cancelable:true}));
   assert.equal(w.document.querySelector('#cp-received').value,'120');
   w.document.querySelector('[data-action=record]').click();
@@ -62,10 +62,10 @@ for (const closeReceipt of [false, true]) test('desktop guest payment preserves 
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.filter(r=>r.url.endsWith('/record')).length,1);
   assert.match(w.document.querySelector('.cp-receipt').textContent,/Payment recorded/);
-  assert.match(w.document.querySelector('.cp-receipt').textContent,/20\.00/);
+  assert.match(w.document.querySelector('.cp-receipt').textContent,/20/);
   assert.equal(w.document.querySelector('[data-action=record]'),null);
   assert.equal(w.document.querySelector('#captain-payments').hasAttribute('open'), !closeReceipt);
-  if (closeReceipt) assert.match(successMessage, /Change to return.*20\.00/);
+  if (closeReceipt) assert.match(successMessage, /Change to return.*20/);
   dom.window.close();
 });
 
@@ -80,12 +80,12 @@ test('split cash UPI and card is reviewed and retried as one immutable payment',
  const focus=m=>w.document.querySelector('[data-tender="'+m+'"][data-field=amount]').dispatchEvent(new w.FocusEvent('focusin',{bubbles:true}));
  input('Cash','amount','300');focus('Upi');assert.equal(w.document.querySelector('[data-tender=Upi][data-field=amount]').value,'700');
  input('Upi','amount','400');focus('Card');assert.equal(w.document.querySelector('[data-tender=Card][data-field=amount]').value,'300');
- assert.match(w.document.querySelector('#cp-split-remaining').textContent,/0.00/);
+ assert.match(w.document.querySelector('#cp-split-remaining').textContent,/0/);
  focus('Cash');assert.equal(w.document.querySelector('[data-tender=Cash][data-field=amount]').value,'300');
  input('Cash','amount','500');input('Cash','received','600');input('Upi','amount','300');input('Card','amount','100');
  w.document.querySelector('[data-action=record]').click();assert.equal(w.document.querySelector('.cp-review'),null);assert.equal(records.length,0);
  input('Card','amount','200');w.document.querySelector('[data-action=record]').click();assert.equal(w.document.querySelector('.cp-review'),null);
- input('Upi','verified',true);input('Card','verified',true);w.document.querySelector('[data-action=record]').click();assert.match(w.document.querySelector('.cp-review').textContent,/500.00/);assert.match(w.document.querySelector('.cp-review').textContent,/300.00/);assert.match(w.document.querySelector('.cp-review').textContent,/200.00/);assert.match(w.document.querySelector('.cp-review').textContent,/100.00/);assert.equal(records.length,0);
+ input('Upi','verified',true);input('Card','verified',true);w.document.querySelector('[data-action=record]').click();assert.match(w.document.querySelector('.cp-review').textContent,/500/);assert.match(w.document.querySelector('.cp-review').textContent,/300/);assert.match(w.document.querySelector('.cp-review').textContent,/200/);assert.match(w.document.querySelector('.cp-review').textContent,/100/);assert.equal(records.length,0);
  w.document.querySelector('[data-action=back]').click();assert.equal(w.document.querySelector('[data-tender=Cash][data-field=amount]').value,'500');w.document.querySelector('[data-action=record]').click();w.document.querySelector('[data-action=record]').click();await new Promise(r=>setImmediate(r));assert.equal(records.length,1);assert.equal(records[0].method,'Mixed');assert.equal(records[0].receivedMinor,110000);assert.deepEqual(records[0].tenders.map(t=>t.amountMinor),[50000,30000,20000]);
  fail=false;w.document.querySelector('[data-action=record]').click();await new Promise(r=>setImmediate(r));assert.deepEqual(records[1],records[0]);assert.match(w.document.querySelector('.cp-receipt').textContent,/UPI/);assert.equal(w.document.querySelector('[data-action=record]'),null);dom.window.close();
 });
@@ -99,16 +99,16 @@ test('cash entry separates bill allocation, handed cash and live change in singl
  await w.CaptainPayments.open('99');
  const enter=(selector,value)=>{const e=w.document.querySelector(selector);e.value=value;e.dispatchEvent(new w.Event('input',{bubbles:true}));};
  const summary=()=>w.document.querySelector('#cp-cash-summary').textContent;
- enter('#cp-received','555');assert.match(summary(),/Change to return.*212.00/);
- enter('#cp-received','300');assert.match(summary(),/Still to collect.*43.00/);
- w.document.querySelector('[data-action=exact-cash]').click();assert.equal(w.document.querySelector('#cp-received').value,'343.00');assert.match(summary(),/0.00/);
+ enter('#cp-received','555');assert.match(summary(),/Change to return.*212/);
+ enter('#cp-received','300');assert.match(summary(),/Still to collect.*43/);
+ w.document.querySelector('[data-action=exact-cash]').click();assert.equal(w.document.querySelector('#cp-received').value,'343');assert.match(summary(),/0/);
  w.document.querySelector('[data-method=Mixed]').click();
  assert.match(w.document.querySelector('.cp-split').textContent,/Left to allocate/);
  assert.match(w.document.querySelector('fieldset').textContent,/Cash towards bill.*Cash handed over/s);
- enter('[data-tender=Cash][data-field=amount]','343');enter('[data-tender=Cash][data-field=received]','555');assert.match(summary(),/Change to return.*212.00/);
- enter('[data-tender=Cash][data-field=amount]','300');assert.match(summary(),/255.00/);
- enter('[data-tender=Cash][data-field=received]','200');assert.match(summary(),/Still to collect.*100.00/);
- w.document.querySelector('[data-action=exact-cash]').click();assert.equal(w.document.querySelector('[data-tender=Cash][data-field=received]').value,'300');assert.match(summary(),/0.00/);
+ enter('[data-tender=Cash][data-field=amount]','343');enter('[data-tender=Cash][data-field=received]','555');assert.match(summary(),/Change to return.*212/);
+ enter('[data-tender=Cash][data-field=amount]','300');assert.match(summary(),/255/);
+ enter('[data-tender=Cash][data-field=received]','200');assert.match(summary(),/Still to collect.*100/);
+ w.document.querySelector('[data-action=exact-cash]').click();assert.equal(w.document.querySelector('[data-tender=Cash][data-field=received]').value,'300');assert.match(summary(),/0/);
  } finally {w.close();}
 });
 

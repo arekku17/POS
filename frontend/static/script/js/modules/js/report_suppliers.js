@@ -351,7 +351,7 @@ PosnicPro.suppliersalereport = {
                         for (var i = 0; i < response.data.list.length; i++) {
                             var row = response.data.list[i];
                             var row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
-                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + '</td> <td class="text-center">' + row.item_quantity + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">' + currency + '<span>' + row.sales_profit.toFixed(2) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.total_amount + '</span></td></tr>';
+                            var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + '</td> <td class="text-center">' + row.item_quantity + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">' + currency + '<span>' + WholeNumbers.html(row.sales_profit) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.total_amount + '</span></td></tr>';
                             $('#view_suppliersalereport').children('tbody').append(trow);
                             $('span.number').number(true, 2);
                         }
@@ -458,7 +458,7 @@ PosnicPro.supplierproductdetails = {
                         $('span.number').number(true, 2);
                     }
 
-                    $('.supplier_product_details_selling').html(response.data.total.total);
+                    $('.supplier_product_details_selling').html(WholeNumbers.html(response.data.total.total || 0));
                     $('.supplier_product_details_count').html(response.data.total.count);
                     $('.supplier_product_view_name').html(response.data.total.name);
 

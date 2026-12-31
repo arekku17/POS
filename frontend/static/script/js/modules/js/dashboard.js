@@ -364,18 +364,18 @@ PosnicPro.dashboard = {
                         html = html + "<span class='mr-3 action-icon'> " + (r + 1) + " </span>";
                         html = html + "<div class='media-body'>";
                         html = html + "<h5 class='action-title badge badge-info-inverse font-14 py-2 px-3 mb-2 mr-1'>" + data[r]['name'] + "</h5>";
-                        html = html + "<p class='my-3 font-15'>Wallet Balance :<span class='text-dark'>" + currency + "&nbsp;" + data[r]['wallet'].toFixed(2) + "</span></p>";
-                        html = html + "<p class='my-3 font-15'>Partial sales Balance :<span class='text-dark'>" + currency + "&nbsp; -" + data[r]['pending'].toFixed(2) + "</span></p>";
-                        html = html + "<p class='my-3 font-15'>Overall Due Balance :<span class='text-danger'>" + currency + "&nbsp; -" + data[r]['due'].toFixed(2) + "</span></p>";
+                        html = html + "<p class='my-3 font-15'>Wallet Balance :<span class='text-dark'>" + currency + "&nbsp;" + WholeNumbers.html(data[r]['wallet']) + "</span></p>";
+                        html = html + "<p class='my-3 font-15'>Partial sales Balance :<span class='text-dark'>" + currency + "&nbsp; -" + WholeNumbers.html(data[r]['pending']) + "</span></p>";
+                        html = html + "<p class='my-3 font-15'>Overall Due Balance :<span class='text-danger'>" + currency + "&nbsp; -" + WholeNumbers.html(data[r]['due']) + "</span></p>";
                         html = html + "</div>";
                         html = html + "</li>";
                         if (r < 5) {
                             OutstandingCustomersView = OutstandingCustomersView + "<div class='customer-card'>";
                             OutstandingCustomersView = OutstandingCustomersView + "<span class='customer-name'>" + data[r]['name'] + "</span>";
                             OutstandingCustomersView = OutstandingCustomersView + "<div>";
-                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'> Wallet Balance: <strong class='positive-balance'>" + currency + "&nbsp;" + data[r]['wallet'].toFixed(2) + "</strong></p>";
-                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'>Partial Sales Balance: <strong class='negative-balance'>" + currency + "&nbsp; -" + data[r]['pending'].toFixed(2) + "</strong></p>";
-                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'>Overall Due Balance: <strong class='negative-balance'>" + currency + "&nbsp; -" + data[r]['due'].toFixed(2) + "</strong></p>";
+                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'> Wallet Balance: <strong class='positive-balance'>" + currency + "&nbsp;" + WholeNumbers.html(data[r]['wallet']) + "</strong></p>";
+                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'>Partial Sales Balance: <strong class='negative-balance'>" + currency + "&nbsp; -" + WholeNumbers.html(data[r]['pending']) + "</strong></p>";
+                            OutstandingCustomersView = OutstandingCustomersView + "<p class='balance-text'>Overall Due Balance: <strong class='negative-balance'>" + currency + "&nbsp; -" + WholeNumbers.html(data[r]['due']) + "</strong></p>";
                             OutstandingCustomersView = OutstandingCustomersView + "</div>";
                             OutstandingCustomersView = OutstandingCustomersView + "</div>";
                             outstandingCustomersModal = data[r]['outstandingCustomersModal'];
@@ -445,7 +445,7 @@ PosnicPro.dashboard = {
             var d = response.data || {};
             var cur = PosnicPro.local.get('currencySign') || '';
             var money = function (v) {
-                return cur + ' ' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return cur + ' ' + WholeNumbers.money(Number(v) || 0);
             };
             var period = filter || 'month';
 
@@ -472,7 +472,7 @@ PosnicPro.dashboard = {
     // an INR shop must never see a dollar sign, least of all if the API fails.
     money: function (v) {
         var cur = PosnicPro.local.get('currencySign') || '';
-        return cur + ' ' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return cur + ' ' + WholeNumbers.money(Number(v) || 0);
     },
 
     /*

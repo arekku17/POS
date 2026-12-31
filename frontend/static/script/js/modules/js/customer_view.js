@@ -156,7 +156,7 @@ PosnicPro.customerview = {
 
                     addValueCell('lang_price_title', 'Price', val.price, true);
                     addValueCell('lang_qty_title', 'Qty', val.qty, false);
-                    addValueCell('lang_discount_title', 'Discount', val.discount, false);
+                    addValueCell('lang_discount_title', 'Discount', String(val.discount === undefined ? '' : val.discount).replace(/\d[\d,]*\.\d{2}(?![\d%])/g, WholeNumbers.money), false);
                     addValueCell('lang_module_tax', 'Tax', val.tax, false);
                     addValueCell('lang_total_title', 'Total', val.total, true);
                     fragment.appendChild($card[0]);
@@ -245,7 +245,7 @@ function qrCodeUpdate() {
                 var loader = $(".loader-qrview");
                 $("<div class='loadingSpinner'></div>").appendTo(loader);
                 $('#QR_image_previewing').attr('src', val.image_url);
-                $('.amount-customer').html(val.amount);
+                $('.amount-customer').html(WholeNumbers.html(Number(val.amount) || 0));
                 PosnicPro.customerview.customer_display_update();
                 var qrRecord = [];
                 qrRecord.push({ amount: val.amount, image_url: val.image_url, status: 'no' });

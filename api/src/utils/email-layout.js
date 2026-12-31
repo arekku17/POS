@@ -21,6 +21,8 @@
  *  - Every dynamic value is HTML-escaped HERE, so no caller can forget.
  */
 
+const wholeNumbers = require('./whole-numbers');
+
 const esc = (v) =>
   String(v == null ? '' : v)
     .replace(/&/g, '&amp;')
@@ -73,7 +75,7 @@ const kvBlock = (pairs) =>
  */
 const itemsTable = (lines, currency) => {
   const cur = esc(currency || '');
-  const money = (v) => (typeof v === 'number' ? `${cur} ${v.toFixed(2)}` : esc(v == null ? '' : v));
+  const money = (v) => (typeof v === 'number' ? `${cur} ${wholeNumbers.money(v)}` : esc(v == null ? '' : v));
   const rows = (lines || [])
     .map(
       (l) =>
@@ -98,7 +100,7 @@ const itemsTable = (lines, currency) => {
 /* The one line under the items: what is owed. */
 const totalRow = (label, value, currency) => {
   const cur = esc(currency || '');
-  const v = typeof value === 'number' ? `${cur} ${value.toFixed(2)}` : esc(value);
+  const v = typeof value === 'number' ? `${cur} ${wholeNumbers.money(value)}` : esc(value);
   return (
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">' +
     '<tr>' +

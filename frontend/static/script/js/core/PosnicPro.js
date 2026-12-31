@@ -2442,7 +2442,7 @@ PosnicPro = {
                     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
                 });
             };
-            var num = function (n) { return (Number(n) || 0).toFixed(2); };
+            var num = function (n) { return WholeNumbers.money(Number(n) || 0); };
             if (!rows.length) {
                 $('#labour_report_body').html('<tr><td colspan="7" class="text-center text-muted"><lang class="lang_no_shifts_in_this_range">No shifts in this range.</lang></td></tr>');
                 $('#labour_report_foot').html('');
@@ -2594,7 +2594,7 @@ PosnicPro = {
                     + '<td>' + esc(e.date) + '</td>'
                     + '<td>' + esc(e.start) + '</td>'
                     + '<td>' + esc(e.end) + '</td>'
-                    + '<td class="text-right">' + (Math.round(((Number(e.minutes) || 0) / 60) * 100) / 100).toFixed(2) + '</td>'
+                    + '<td class="text-right">' + WholeNumbers.qty((Number(e.minutes) || 0) / 60) + '</td>'
                     + '<td class="text-right"><a href="javascript:void(0);" class="text-danger" '
                     + 'onclick="PosnicPro.shiftWidget.deleteRosterEntry(\'' + id + '\');">'
                     + '<i class="feather icon-x"></i></a></td>'
@@ -6944,7 +6944,7 @@ PosnicPro.taxpayable = {
     renderMonths: function () {
         var three = PosnicPro.taxpayable._threeHead;
         var L = PosnicPro.taxpayable._label;
-        var n = function (v) { return (Number(v) || 0).toFixed(2); };
+        var n = function (v) { return WholeNumbers.money(Number(v) || 0); };
         var head = three
             ? '<tr><th rowspan="2"><lang class="lang_month">Month</lang></th><th colspan="4" class="text-center">Output (' + L + ' collected)</th>'
               + '<th colspan="4" class="text-center"><lang class="lang_input_credit_purchases">Input credit (purchases)</lang></th>'
@@ -6977,7 +6977,7 @@ PosnicPro.taxpayable = {
     },
     renderRegister: function () {
         var three = PosnicPro.taxpayable._threeHead;
-        var n = function (v) { return (Number(v) || 0).toFixed(2); };
+        var n = function (v) { return WholeNumbers.money(Number(v) || 0); };
         var esc = function (t) { return $('<i/>').text(t == null ? '' : t).html(); };
         $('#taxpayable_register_head').html('<tr><th><lang class="lang_newpurchase_title">Purchase</lang></th><th><lang class="lang_date_title">Date</lang></th><th><lang class="lang_newsupplier_title">Supplier</lang></th><th><lang class="lang_tax_id">Tax ID</lang></th>'
             + (three ? '<th class="text-right"><lang class="lang_igst_tax_receiving">IGST</lang></th><th class="text-right"><lang class="lang_cgst_tax_receiving">CGST</lang></th><th class="text-right"><lang class="lang_sgst_tax_receiving">SGST</lang></th>' : '<th class="text-right"><lang class="lang_tax_paid">Tax paid</lang></th>')
@@ -7083,9 +7083,9 @@ PosnicPro.taxsummaryreport = {
                 html += '<tr>'
                     + '<td>' + (r.rate ? r.rate + '%' : '<span class="text-muted">0% / untaxed</span>') + '</td>'
                     + '<td>' + (esc(r.tax_name) || '&mdash;') + '</td>'
-                    + '<td class="text-right">' + cur + '&nbsp;' + r.net.toFixed(2) + '</td>'
-                    + '<td class="text-right">' + cur + '&nbsp;' + r.tax.toFixed(2) + '</td>'
-                    + '<td class="text-right">' + cur + '&nbsp;' + r.gross.toFixed(2) + '</td>'
+                    + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(r.net) + '</td>'
+                    + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(r.tax) + '</td>'
+                    + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(r.gross) + '</td>'
                     + '<td class="text-right">' + r.lines + '</td>'
                     + '</tr>';
             });
@@ -7093,9 +7093,9 @@ PosnicPro.taxsummaryreport = {
             var t = d.totals || {};
             $('#taxsummary_foot').html('<tr class="font-weight-bold">'
                 + '<td colspan="2"><lang class="lang_total_title">Total</lang></td>'
-                + '<td class="text-right">' + cur + '&nbsp;' + (t.net || 0).toFixed(2) + '</td>'
-                + '<td class="text-right">' + cur + '&nbsp;' + (t.tax || 0).toFixed(2) + '</td>'
-                + '<td class="text-right">' + cur + '&nbsp;' + (t.gross || 0).toFixed(2) + '</td>'
+                + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(t.net || 0) + '</td>'
+                + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(t.tax || 0) + '</td>'
+                + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(t.gross || 0) + '</td>'
                 + '<td></td></tr>');
         }, function () {
             $('#taxsummary_body').html('<tr><td colspan="6" class="text-center text-danger"><lang class="lang_could_not_load_the_summary">Could not load the summary.</lang></td></tr>');
@@ -7111,7 +7111,7 @@ PosnicPro.taxsummaryreport = {
         var gst = d && d.gst;
         var p = (d && d.purchases) || { list: [], totals: {} };
         if (!gst) { $('#taxsummary_gst_card').hide(); return; }
-        var money = function (v) { return cur + '&nbsp;' + (Number(v) || 0).toFixed(2); };
+        var money = function (v) { return cur + '&nbsp;' + WholeNumbers.money(Number(v) || 0); };
         var cell = function (label, value, tone) {
             return '<div class="col-md-3 col-6 mb-2">'
                 + '<div style="font-size:12px;color:#69758c;">' + label + '</div>'
@@ -7290,7 +7290,7 @@ PosnicPro.workforce = {
             rows.forEach(function (r) {
                 html += '<tr><td>' + esc(r.user_name || '—')
                     + ' <span class="badge badge-success">on shift</span></td>'
-                    + '<td class="text-right">' + (Number(r.worked_hours) || 0).toFixed(2) + '</td></tr>';
+                    + '<td class="text-right">' + WholeNumbers.qty(r.worked_hours || 0) + '</td></tr>';
             });
             $('#wf_onshift_body').html(html);
         }, function () {

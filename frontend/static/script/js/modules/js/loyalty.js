@@ -180,7 +180,7 @@ PosnicPro.loyalty = {
 
   fmt: function (n) {
     n = Math.round((parseFloat(n) || 0) * 100) / 100;
-    return n % 1 === 0 ? String(n) : n.toFixed(2);
+    return WholeNumbers.qty(n);
   },
 
   // ------------------------------- summary --------------------------------

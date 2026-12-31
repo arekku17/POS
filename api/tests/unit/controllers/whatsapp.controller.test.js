@@ -659,7 +659,7 @@ describe('sendMessage', () => {
       // Assert variable replacement occurred
       const sentMsg = mockMessaging.sendWhatsapp.mock.calls[0][2];
       expect(sentMsg).toContain('John');
-      expect(sentMsg).toContain('1500.00');
+      expect(sentMsg).toContain('1,500');
       expect(sentMsg).not.toContain('{customer_name}');
       expect(sentMsg).not.toContain('{total_amount}');
     });

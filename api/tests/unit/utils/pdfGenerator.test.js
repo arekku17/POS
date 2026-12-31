@@ -59,9 +59,9 @@ describe('pdfGenerator', () => {
     });
     const texts = PDFDocument.mock.results.at(-1).value.text.mock.calls.map((call) => call[0]);
     expect(
-      texts.filter((text) => text === `INR ${total.toFixed(2)}`).length
+      texts.filter((text) => text === `INR ${total}`).length
     ).toBeGreaterThanOrEqual(2);
-    expect(texts).not.toContain('INR 999.00');
+    expect(texts).not.toContain('INR 999');
   });
   beforeEach(() => {
     jest.clearAllMocks();

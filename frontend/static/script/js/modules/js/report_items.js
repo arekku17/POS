@@ -130,7 +130,7 @@ PosnicPro.itemreport = {
                             var row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
                             var familyNote = (row.family_members > 1)
                                 ? ' <small class="text-muted">(' + row.family_members + ' variants)</small>' : '';
-                            let trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + familyNote + '</td> <td class="text-center">' + row.item_quantity + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + row.sales_profit.toFixed(2) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.total_amount + '</span></td></tr>';
+                            let trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + familyNote + '</td> <td class="text-center">' + row.item_quantity + '</td> <td class="text-center">' + row.sales_count + '</td> <td class="text-right">' + currency + '&nbsp;<span>' + WholeNumbers.html(row.sales_profit) + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.sales_avg + '</span></td> <td class="text-right">' + currency + '&nbsp;<span class="number">' + row.total_amount + '</span></td></tr>';
                             $('#view_itemreport').children('tbody').append(trow);
                         }
                         $('span.number').number(true, 2);
@@ -359,11 +359,11 @@ PosnicPro.itemstock = {
                         for (var i = 0; i < response.data.list.length; i++) {
                             var row = response.data.list[i];
                             var row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
-                            let trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + '</td> <td class="text-center">' + row.available_quantity + '</td> <td class="text-right">' + currency + '&nbsp;' + row.company_price.toFixed(2) + '</td> <td class="text-right">' + currency + '&nbsp;' + row.company_total.toFixed(2) + '</td><td class="text-right">' + currency + '&nbsp;' + row.selling_price.toFixed(2) + '</td><td class="text-right">' + currency + '&nbsp;' + row.selling_total.toFixed(2) + '</td></tr>';
+                            let trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.name + '</td> <td class="text-center">' + row.available_quantity + '</td> <td class="text-right">' + currency + '&nbsp;' + WholeNumbers.html(row.company_price) + '</td> <td class="text-right">' + currency + '&nbsp;' + WholeNumbers.html(row.company_total) + '</td><td class="text-right">' + currency + '&nbsp;' + WholeNumbers.html(row.selling_price) + '</td><td class="text-right">' + currency + '&nbsp;' + WholeNumbers.html(row.selling_total) + '</td></tr>';
                             $('#view_itemstock').children('tbody').append(trow);
                         }
-                        $('.item_stock_company').text(response.data.company_total.toFixed(2));
-                        $('.item_stock_selling').text(response.data.selling_total.toFixed(2));
+                        $('.item_stock_company').html(WholeNumbers.html(response.data.company_total));
+                        $('.item_stock_selling').html(WholeNumbers.html(response.data.selling_total));
                     } else {
                         PosnicPro.JSONToCSVConvertor(response.data.list, 'item-stock-reports', true);
                         PosnicPro.itemstock.itemstockTable();

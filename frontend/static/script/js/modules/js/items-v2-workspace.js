@@ -108,7 +108,7 @@
         actions.append(button(P.i18n.t('lang_iv2_duplicate', 'Duplicate this item'), function () { callbacks.duplicate(); }));
         box.append(state, heading, price, stock, actions); el('layout').hidden = true; box.hidden = false; another.focus(); box.scrollIntoView({ block: 'start' });
         if (!family && !data.open_price) P.post({ url: 'items/pricePreview', data: JSON.stringify({ price: Number(data.selling_price), tax: Number(data.tax) || 0, tax_type: data.tax_type, discount_amount: Number(data.discount_amount) || 0, discount_percentage: Number(data.discount_percentage) || 0 }) }, function (r) {
-            price.textContent = r && r.type === 'success' && r.data && Number.isFinite(Number(r.data.total)) ? (P.local.get('currencySign') || '') + Number(r.data.total).toFixed(2) : '—';
+            price.textContent = r && r.type === 'success' && r.data && Number.isFinite(Number(r.data.total)) ? (P.local.get('currencySign') || '') + WholeNumbers.money(Number(r.data.total)) : '—';
         }, function () { price.textContent = '—'; });
     }
     function edit() { clear(); locked = true; el('layout').hidden = false; el('success').hidden = true; el('draft-note').textContent = P.i18n.t('lang_iv2_edit_draft_note', 'Editing a saved item. Save your changes before leaving.'); select('details', true); }

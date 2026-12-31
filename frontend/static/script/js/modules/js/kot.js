@@ -559,7 +559,7 @@ PosnicPro.kot = {
                     dateStr = day + '/' + month + '/' + year;
                 }
 
-                var total = (typeof kot.sales_total !== 'undefined' && kot.sales_total !== null) ? parseFloat(kot.sales_total).toFixed(2) : '0.00';
+                var total = (typeof kot.sales_total !== 'undefined' && kot.sales_total !== null) ? WholeNumbers.html(parseFloat(kot.sales_total)) : '0';
                 var hasDiscount = (typeof kot.extra_discount !== 'undefined' && kot.extra_discount !== null && parseFloat(kot.extra_discount) > 0);
 
                 var discountHtml = '';
@@ -571,7 +571,7 @@ PosnicPro.kot = {
                     var discountValue = parseFloat(kot.extra_discount);
                     var discountText = discountType === 'percent'
                         ? discountValue + '%'
-                        : '₹' + discountValue.toFixed(2);
+                        : '₹' + WholeNumbers.html(discountValue);
                     var discountDesc = PosnicPro.escapeHtml(kot.discount_description || '');
                     discountHtml = `
                         <div style="font-size: 13px; color: #ffc107; margin-top: 4px; display: flex; align-items: center; gap: 6px;">
@@ -614,7 +614,7 @@ PosnicPro.kot = {
                                 <td style="padding: 6px 0; width: 30px;">${idx + 1}.</td>
                                 <td style="padding: 6px 0;">${displayName}</td>
                                 <td style="padding: 6px 0; text-align: right; width: 80px;">
-                                    <span class="kot-item-price-display" data-sale-id="${kot._id}" data-item-id="${itemId}" style="font-weight: 600; color: #28a745;">₹${itemPrice.toFixed(2)}</span>
+                                    <span class="kot-item-price-display" data-sale-id="${kot._id}" data-item-id="${itemId}" style="font-weight: 600; color: #28a745;">₹${WholeNumbers.html(itemPrice)}</span>
                                 </td>
                                 <td style="padding: 6px 0; text-align: right; width: 140px;">
                                     <div class="kot-item-qty-display" data-sale-id="${kot._id}" data-item-id="${itemId}" style="display: inline-flex; align-items: center; justify-content: flex-end;">
@@ -805,7 +805,7 @@ PosnicPro.kot = {
                     // Update the displayed price for this item
                     var $priceDisplay = $('.kot-item-price-display[data-sale-id="' + saleId + '"][data-item-id="' + itemId + '"]');
                     console.log('Found price display elements for', itemId, ':', $priceDisplay.length);
-                    $priceDisplay.text('₹' + finalPrice.toFixed(2));
+                    $priceDisplay.text('₹' + WholeNumbers.money(finalPrice));
                     
                     // Also update the data-item-price attribute for quantity controls
                     $('.kot-item-qty-controls[data-sale-id="' + saleId + '"][data-item-id="' + itemId + '"]').attr('data-item-price', finalPrice.toFixed(2));
@@ -1117,7 +1117,7 @@ PosnicPro.kot = {
                 html += '<button type="button" class="kot-menu-item kot-menu-tile"'
                     + ' data-sale-id="' + saleId + '" data-item-id="' + PosnicPro.kot._escape(id) + '">'
                     + '<span class="kot-menu-tile-name">' + PosnicPro.kot._escape(name) + '</span>'
-                    + '<span class="kot-menu-tile-price">\u20b9' + priced.priceDisplay + '</span>'
+                    + '<span class="kot-menu-tile-price">\u20b9' + WholeNumbers.html(priced.priceDisplay) + '</span>'
                     + '</button>';
             });
             $wrap.html(html + '</div>');
@@ -1183,7 +1183,7 @@ PosnicPro.kot = {
                     <td style="padding: 6px 0; width: 30px;">${rowIndex}.</td>
                     <td style="padding: 6px 0;">${PosnicPro.kot._escape(itemName)}</td>
                     <td style="padding: 6px 0; text-align: right; width: 80px;">
-                        <span class="kot-item-price-display" data-sale-id="${saleId}" data-item-id="${itemId}" style="font-weight: 600; color: #28a745;">₹${parseFloat(itemPrice).toFixed(2)}</span>
+                        <span class="kot-item-price-display" data-sale-id="${saleId}" data-item-id="${itemId}" style="font-weight: 600; color: #28a745;">₹${WholeNumbers.html(parseFloat(itemPrice))}</span>
                     </td>
                     <td style="padding: 6px 0; text-align: right; width: 140px;">
                         <div class="kot-item-qty-display" data-sale-id="${saleId}" data-item-id="${itemId}" style="display: none; align-items: center; justify-content: flex-end;">
@@ -1265,7 +1265,7 @@ PosnicPro.kot = {
                         }
                         
                         // Update the displayed price for this item
-                        $('.kot-item-price-display[data-sale-id="' + saleId + '"][data-item-id="' + itemId + '"]').text('₹' + finalPrice.toFixed(2));
+                        $('.kot-item-price-display[data-sale-id="' + saleId + '"][data-item-id="' + itemId + '"]').text('₹' + WholeNumbers.money(finalPrice));
                         
                         total += (qty * finalPrice);
                     }
@@ -1274,7 +1274,7 @@ PosnicPro.kot = {
 
             console.log('Total calculated:', total);
             // Update total display
-            $('.kot-total-display[data-sale-id="' + saleId + '"] .kot-total-amount').text('₹' + total.toFixed(2));
+            $('.kot-total-display[data-sale-id="' + saleId + '"] .kot-total-amount').text('₹' + WholeNumbers.money(total));
         }, function() {
             // On error, use stored prices from data attributes
             var total = 0;
@@ -1283,7 +1283,7 @@ PosnicPro.kot = {
                 var price = parseFloat($(this).data('item-price')) || 0;
                 total += (qty * price);
             });
-            $('.kot-total-display[data-sale-id="' + saleId + '"] .kot-total-amount').text('₹' + total.toFixed(2));
+            $('.kot-total-display[data-sale-id="' + saleId + '"] .kot-total-amount').text('₹' + WholeNumbers.money(total));
         });
     },
 
@@ -1781,7 +1781,7 @@ PosnicPro.kot = {
                     timeStr = hours + ':' + minutes;
                 }
 
-                var total = (typeof kot.total_amount !== 'undefined' && kot.total_amount !== null) ? parseFloat(kot.total_amount).toFixed(2) : '0.00';
+                var total = (typeof kot.total_amount !== 'undefined' && kot.total_amount !== null) ? WholeNumbers.html(parseFloat(kot.total_amount)) : '0';
                 var hasDiscount = (typeof kot.discount_amount !== 'undefined' && kot.discount_amount !== null && parseFloat(kot.discount_amount) > 0);
                 var discountIcon = hasDiscount ? '<i class="feather icon-tag" style="font-size: 12px; margin-left: 4px; color: #ffc107;" title="Discount Applied" data-t-title="lang_discount_applied_2" data-toggle="tooltip"></i>' : '';
 
@@ -1859,7 +1859,7 @@ PosnicPro.kot = {
                     timeStr = hours + ':' + minutes;
                 }
 
-                var total = (typeof kot.total_amount !== 'undefined' && kot.total_amount !== null) ? parseFloat(kot.total_amount).toFixed(2) : '0.00';
+                var total = (typeof kot.total_amount !== 'undefined' && kot.total_amount !== null) ? WholeNumbers.html(parseFloat(kot.total_amount)) : '0';
                 var hasDiscount = (typeof kot.discount_amount !== 'undefined' && kot.discount_amount !== null && parseFloat(kot.discount_amount) > 0);
                 var discountIcon = hasDiscount ? '<i class="feather icon-tag" style="font-size: 12px; margin-left: 4px; color: #ffc107;" title="Discount Applied" data-t-title="lang_discount_applied_2" data-toggle="tooltip"></i>' : '';
 
@@ -2049,7 +2049,7 @@ PosnicPro.kot = {
                     var discountValue = parseFloat(data.extra_discount);
                     var discountText = discountType === 'percent'
                         ? discountValue + '%'
-                        : '₹' + discountValue.toFixed(2);
+                        : '₹' + WholeNumbers.html(discountValue);
                     var discountDesc = data.discount_description ? ' - ' + data.discount_description : '';
                     $('#kot_view_discount_text').text(discountText + discountDesc);
                     $('#kot_view_discount_section').show();

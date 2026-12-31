@@ -1,4 +1,5 @@
 const itemText = require('../utils/item-localization');
+const wholeNumbers = require('../utils/whole-numbers');
 // src/models/sale_model.js
 const mongoose = require('mongoose');
 const { computeLineTax } = require('../services/tax-engine');
@@ -1346,11 +1347,11 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
           product_name: val.product_name || '',
           product_sku: val.product_sku || '',
           product_qty: pQty,
-          product_total: `${currency} ${pTotal.toFixed(2)}`,
-          product_price: `${currency} ${pSubtotal.toFixed(2)}`,
-          product_profit: `${currency} ${pProfit.toFixed(2)}`,
-          product_discount: `-${currency} ${pDiscount.toFixed(2)}`,
-          product_tax: `${currency} ${pTax.toFixed(2)}`,
+          product_total: `${currency} ${wholeNumbers.money(pTotal)}`,
+          product_price: `${currency} ${wholeNumbers.money(pSubtotal)}`,
+          product_profit: `${currency} ${wholeNumbers.money(pProfit)}`,
+          product_discount: `-${currency} ${wholeNumbers.money(pDiscount)}`,
+          product_tax: `${currency} ${wholeNumbers.money(pTax)}`,
         };
       });
     }
@@ -1366,7 +1367,7 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
 
         payment_values[i] = {
           payment_mode: c.payment_mode || '',
-          sale_payment: `${currency} ${sale_payment.toFixed(2)}`,
+          sale_payment: `${currency} ${wholeNumbers.money(sale_payment)}`,
         };
       });
     }
@@ -1380,7 +1381,7 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
 
         taxValues[j] = {
           tax_name: tax_name,
-          amount: `${currency} ${total_tax.toFixed(2)}`,
+          amount: `${currency} ${wholeNumbers.money(total_tax)}`,
         };
       });
     }
@@ -1421,7 +1422,7 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
           dine_type: dType,
           dine_count: dCount,
           dine_pax: paxDisplay,
-          dine_amount: `${currency} ${dAmount.toFixed(2)}`,
+          dine_amount: `${currency} ${wholeNumbers.money(dAmount)}`,
         };
       });
     }
@@ -1453,7 +1454,7 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
         tableValues[idx] = {
           table_name: tableNumber,
           table_pax: tablePaxDisplay,
-          table_amount: `${currency} ${tAmount.toFixed(2)}`,
+          table_amount: `${currency} ${wholeNumbers.money(tAmount)}`,
         };
       });
     }
@@ -1487,11 +1488,11 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
           bodyHtml: kvBlock([
             ['Period', `${from_date || '-'} to ${to_date || '-'}`],
             ['Total quantity', qty_total],
-            ['Subtotal', `${currency} ${price_total.toFixed(2)}`],
-            ['Grand total', `${currency} ${amount_total.toFixed(2)}`],
-            ['Profit', `${currency} ${profit_total.toFixed(2)}`],
-            ['Tax total', `${currency} ${tax_total.toFixed(2)}`],
-            ['Tender total', `${currency} ${tender_total.toFixed(2)}`],
+            ['Subtotal', `${currency} ${wholeNumbers.money(price_total)}`],
+            ['Grand total', `${currency} ${wholeNumbers.money(amount_total)}`],
+            ['Profit', `${currency} ${wholeNumbers.money(profit_total)}`],
+            ['Tax total', `${currency} ${wholeNumbers.money(tax_total)}`],
+            ['Tender total', `${currency} ${wholeNumbers.money(tender_total)}`],
           ]),
         }),
       });
@@ -1511,15 +1512,15 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
           heading: (sales_type ? sales_type + ' ' : '') + 'sales report',
 
           qty_total: qty_total,
-          price_total: `${currency} ${price_total.toFixed(2)}`,
-          amount_total: `${currency} ${amount_total.toFixed(2)}`,
-          profit_total: `${currency} ${profit_total.toFixed(2)}`,
-          tender_total: `${currency} ${tender_total.toFixed(2)}`,
-          tax_total: `${currency} ${tax_total.toFixed(2)}`,
+          price_total: `${currency} ${wholeNumbers.money(price_total)}`,
+          amount_total: `${currency} ${wholeNumbers.money(amount_total)}`,
+          profit_total: `${currency} ${wholeNumbers.money(profit_total)}`,
+          tender_total: `${currency} ${wholeNumbers.money(tender_total)}`,
+          tax_total: `${currency} ${wholeNumbers.money(tax_total)}`,
           dine_count_total: dine_count_total,
-          dine_amount_total: `${currency} ${dine_amount_total.toFixed(2)}`,
+          dine_amount_total: `${currency} ${wholeNumbers.money(dine_amount_total)}`,
           dine_pax_total: dine_pax_total > 0 ? dine_pax_total : '',
-          table_amount_total: `${currency} ${table_amount_total.toFixed(2)}`,
+          table_amount_total: `${currency} ${wholeNumbers.money(table_amount_total)}`,
           table_pax_total: table_pax_total > 0 ? table_pax_total : '',
 
           store: branch,
@@ -1528,9 +1529,9 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
           tender: payment_values,
           dine: dineValues,
           tables: tableValues,
-          extra_discount: `${currency} ${parseFloat(
-            input.data?.extra_discount?.total_sale_extra_discount || 0
-          ).toFixed(2)}`,
+          extra_discount: `${currency} ${wholeNumbers.money(
+            input.data?.extra_discount?.total_sale_extra_discount
+          )}`,
         },
         headers: {
           'X-Mailin-custom': 'custom_header_1:custom_value_1|custom_header_2:custom_value_2',
@@ -1553,11 +1554,11 @@ Sale.sendDailySalesMail = async function (input, shopTransport = null) {
       `Sales report from ${from_date || '-'} to ${to_date || '-'}`,
       '',
       `Total quantity: ${qty_total}`,
-      `Subtotal: ${currency} ${price_total.toFixed(2)}`,
-      `Grand total: ${currency} ${amount_total.toFixed(2)}`,
-      `Profit: ${currency} ${profit_total.toFixed(2)}`,
-      `Tax total: ${currency} ${tax_total.toFixed(2)}`,
-      `Tender total: ${currency} ${tender_total.toFixed(2)}`,
+      `Subtotal: ${currency} ${wholeNumbers.money(price_total)}`,
+      `Grand total: ${currency} ${wholeNumbers.money(amount_total)}`,
+      `Profit: ${currency} ${wholeNumbers.money(profit_total)}`,
+      `Tax total: ${currency} ${wholeNumbers.money(tax_total)}`,
+      `Tender total: ${currency} ${wholeNumbers.money(tender_total)}`,
     ];
 
     await sendEmail({

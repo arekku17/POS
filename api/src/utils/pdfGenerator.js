@@ -1,5 +1,6 @@
 ﻿const PDFDocument = require('pdfkit');
 const path = require('path');
+const wholeNumbers = require('./whole-numbers');
 const fs = require('fs');
 const os = require('os');
 
@@ -175,7 +176,7 @@ function generateInvoicePDF(options) {
   // Helvetica has no rupee glyph - without DejaVu a non-ASCII currency
   // renders as garbage, and "Rs." beats garbage on a customer's bill.
   const cur = hasDejavu || /^[\x20-\x7E]*$/.test(currency) ? currency : 'Rs.';
-  const money = (n) => `${cur} ${(Number(n) || 0).toFixed(2)}`;
+  const money = (n) => `${cur} ${wholeNumbers.money(n)}`;
 
   const INK = '#1f2328';
   const MUTED = '#57606a';
@@ -822,7 +823,7 @@ function generateReceivingPDF(options) {
     doc
       .fontSize(9)
       .fillColor('#000000')
-      .text(`${currency} ${price.toFixed(2)}`, col4 + 5, y + 4, {
+      .text(`${currency} ${wholeNumbers.money(price)}`, col4 + 5, y + 4, {
         width: col4Width - 10,
         align: 'right',
       });
@@ -836,7 +837,7 @@ function generateReceivingPDF(options) {
     // Reset
     doc.fontSize(9).fillColor('#000000');
 
-    doc.text(`${currency} ${total.toFixed(2)}`, col5 + 5, y + 7, {
+    doc.text(`${currency} ${wholeNumbers.money(total)}`, col5 + 5, y + 7, {
       width: col5Width - 10,
       align: 'right',
     });
@@ -887,7 +888,7 @@ function generateReceivingPDF(options) {
     width: col4Width - 10,
     align: 'right',
   });
-  doc.text(`${currency} ${subtotal.toFixed(2)}`, col5 + 5, y + 5, {
+  doc.text(`${currency} ${wholeNumbers.money(subtotal)}`, col5 + 5, y + 5, {
     width: col5Width - 10,
     align: 'right',
   });
@@ -904,7 +905,7 @@ function generateReceivingPDF(options) {
       width: col4Width - 10,
       align: 'right',
     });
-    doc.text(`${currency} ${tax.toFixed(2)}`, col5 + 5, y + 5, {
+    doc.text(`${currency} ${wholeNumbers.money(tax)}`, col5 + 5, y + 5, {
       width: col5Width - 10,
       align: 'right',
     });
@@ -922,7 +923,7 @@ function generateReceivingPDF(options) {
     width: col4Width - 10,
     align: 'right',
   });
-  doc.text(`${currency} ${grandTotal.toFixed(2)}`, col5 + 5, y + 5, {
+  doc.text(`${currency} ${wholeNumbers.money(grandTotal)}`, col5 + 5, y + 5, {
     width: col5Width - 10,
     align: 'right',
   });

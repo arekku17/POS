@@ -29,7 +29,7 @@ test('customer receipt renders every item with missing tax details and mismatche
   assert.match($('#customer_item_list').text(), /Green Salad/);
   assert.doesNotMatch($('#customer_item_list').text(), /NaN/);
   assert.equal($('.customer_itemqty_view').text(), '3');
-  assert.match($('.customer_total_view').text(), /420.00/);
+  assert.match($('.customer_total_view').text(), /420/);
   dom.window.PosnicPro.customermail.customerMailPrint();
   assert.equal($('#customer_item_list tbody tr').length, 3);
   dom.window.close();

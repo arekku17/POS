@@ -575,7 +575,7 @@ $(document).on('click', '.mobile-inventory-close', function () {
         var known=d.lines.reduce(function(n,l){return n+(l.estimatedValue||0);},0),unknown=d.lines.filter(function(l){return l.estimatedValue==null;}).length;
         var quantities={};d.lines.forEach(function(l){quantities[l.unit]=(quantities[l.unit]||0)+l.quantity;});
         $('<p>').text('Recorded quantity: '+Object.keys(quantities).map(function(unit){return (quantities[unit]/1000).toFixed(3)+' '+unit;}).join(' · ')).appendTo(root);
-        $('<p>').text('Estimated value at item cost: '+known.toFixed(2)+(unknown?' + '+unknown+' item(s) with unknown cost':'')+'. This is not sales revenue.').appendTo(root);
+        $('<p>').text('Estimated value at item cost: '+WholeNumbers.money(known)+(unknown?' + '+unknown+' item(s) with unknown cost':'')+'. This is not sales revenue.').appendTo(root);
         var actions=$('<div class="d-flex flex-wrap" style="gap:8px">').appendTo(root);
         function button(id,text,css){$('<button>').attr('id',id).attr('class','btn '+(css||'btn-outline-primary')).text(text).appendTo(actions);}
         if(d.canEdit)button('sp_edit','Edit');

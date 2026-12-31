@@ -51,8 +51,8 @@ test('sale sheet and designed receipts display the same split and escape method 
   const htmls = [w.PosnicPro.sales.buildSaleSheet(data), ...['a4', '80', '58'].map(format => w.PosnicPro.receiptDesigner.render(data, format, false))];
   htmls.forEach(html => {
     const content = w.$('<div>').html(html).text();
-    assert.match(content, /UPI\s*₹\s*300\.00/);
-    assert.match(content, /Cash\s*₹\s*200\.00/);
+    assert.match(content, /UPI\s*₹\s*300/);
+    assert.match(content, /Cash\s*₹\s*200/);
     assert.doesNotMatch(content, /UPI\s*₹\s*500\.00/);
   });
   data.multi_payment = {'ROOM PENDING':500};

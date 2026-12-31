@@ -420,7 +420,7 @@ describe('CommonPdfController — generateInvoicePdf', () => {
     const spy = jest.spyOn(ctrl, 'generateTable');
     await ctrl.generateInvoicePdf(mockDoc, { items: [{}] });
     const tableArg = spy.mock.calls[0][1];
-    expect(tableArg.rows[0]).toEqual(['', '', 0, '$0.00', '$0.00']);
+    expect(tableArg.rows[0]).toEqual(['', '', 0, '$0', '$0']);
   });
 });
 
@@ -676,19 +676,19 @@ describe('CommonPdfController — generateTable', () => {
 
 describe('CommonPdfController — formatCurrency', () => {
   test('formats positive integer as USD currency string', () => {
-    expect(ctrl.formatCurrency(100)).toBe('$100.00');
+    expect(ctrl.formatCurrency(100)).toBe('$100');
   });
 
   test('formats decimal amount correctly', () => {
-    expect(ctrl.formatCurrency(9.99)).toBe('$9.99');
+    expect(ctrl.formatCurrency(9.99)).toBe('$10');
   });
 
-  test('formats zero as $0.00', () => {
-    expect(ctrl.formatCurrency(0)).toBe('$0.00');
+  test('formats zero as $0', () => {
+    expect(ctrl.formatCurrency(0)).toBe('$0');
   });
 
   test('formats negative amount with minus sign', () => {
-    expect(ctrl.formatCurrency(-50)).toMatch(/-?\$?50\.00|-50/);
+    expect(ctrl.formatCurrency(-50)).toMatch(/-?\$?50|-50/);
   });
 
   test('formats large amount with comma separator', () => {
@@ -698,6 +698,6 @@ describe('CommonPdfController — formatCurrency', () => {
 
   test('formats calculated item total (qty × price)', () => {
     const result = ctrl.formatCurrency(3 * 9.99);
-    expect(result).toBe('$29.97');
+    expect(result).toBe('$30');
   });
 });

@@ -49,7 +49,7 @@ PosnicPro.coupons = {
       return;
     }
     rows.forEach(function (c) {
-      var value = c.type === 'fixed' ? sign + PosnicPro.coupons.num(c.value, 0) : PosnicPro.coupons.num(c.value, 0) + '%';
+      var value = c.type === 'fixed' ? sign + WholeNumbers.html(PosnicPro.coupons.num(c.value, 0)) : PosnicPro.coupons.num(c.value, 0) + '%';
       var window =
         (c.start_date ? PosnicPro.coupons.fmtDate(c.start_date) : '…') +
         ' → ' +
@@ -248,7 +248,7 @@ PosnicPro.coupons = {
 
   fmtMoney: function (n) {
     n = Math.round((parseFloat(n) || 0) * 100) / 100;
-    return n % 1 === 0 ? String(n) : n.toFixed(2);
+    return WholeNumbers.money(n);
   },
 };
 

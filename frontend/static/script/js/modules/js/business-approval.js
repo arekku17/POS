@@ -69,8 +69,8 @@
         return node;
     }
     function money(record, field) {
-        try { return new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: record.summary.currency }).format(record.summary[field] / Math.pow(10, record.summary.currencyDigits)); }
-        catch (_) { return record.summary.currency + ' ' + (record.summary[field] / Math.pow(10, record.summary.currencyDigits)).toFixed(record.summary.currencyDigits); }
+        try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: record.summary.currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(record.summary[field] / Math.pow(10, record.summary.currencyDigits)); }
+        catch (_) { return record.summary.currency + ' ' + WholeNumbers.money(record.summary[field] / Math.pow(10, record.summary.currencyDigits)); }
     }
     function validRecord(flow, record) {
         var summary = record && record.summary;

@@ -29,14 +29,14 @@ test('markup editor previews final price, labels the increase, and hides discoun
     assert.equal($('.qe-l-dtype').length, 0);
     assert.equal($('.qe-l-markup').val(), '20');
     const preview = $('#qe_preview').text();
-    assert.match(preview, /120\.00/);
+    assert.match(preview, /120/);
     assert.match(preview, /20% markup/);
-    assert.match(preview, /40\.00 on this line/);
+    assert.match(preview, /40 on this line/);
     assert.doesNotMatch(preview, /discount|\boff\b/i);
     q._ed.show_markup = false;
     q.edRecalc();
     assert.doesNotMatch($('#qe_preview').text(), /markup|Base|100\.00/);
-    assert.match($('#qe_preview').text(), /283\.20/);
+    assert.match($('#qe_preview').text(), /283/);
 });
 test('saving sends base and percentage, and never sends an invisible discount', () => {
     const { q, $, PosnicPro } = editor();
@@ -91,12 +91,12 @@ test('PDF renders markup with the shop currency, or final price only when hidden
           markup: { type: 'percent', value: 20, computed: 40 }, line_total: 240 }
     ], total: 240, subtotal: 240 };
     q._buildPdf(Pdf, doc, { name: 'Lira', taxLabel: 'Tax ID' }, null);
-    assert.match(printed.join(' '), /Base \$ 100\.00.*20% markup.*\$ 40\.00/);
+    assert.match(printed.join(' '), /Base \$ 100.*20% markup.*\$ 40/);
     assert.doesNotMatch(printed.join(' '), /Rs |Discount|\boff\b/);
     doc.show_markup = false;
     q._buildPdf(Pdf, doc, { name: 'Lira', taxLabel: 'Tax ID' }, null);
     assert.doesNotMatch(printed.join(' '), /markup|100\.00/);
-    assert.match(printed.join(' '), /\$ 120\.00/);
+    assert.match(printed.join(' '), /\$ 120/);
 });
 
 test('sale conversion uses the saved marked-up price for a valid catalogue quote', () => {

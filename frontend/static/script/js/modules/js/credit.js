@@ -73,12 +73,12 @@ PosnicPro.credit = {
           '<tr>' +
             '<td>' + PosnicPro.credit.esc(r.name) + '</td>' +
             '<td>' + PosnicPro.credit.esc(r.phone || '') + '</td>' +
-            '<td class="text-right text-danger">' + sign + (Number(r.due) || 0).toFixed(2) + '</td>' +
+            '<td class="text-right text-danger">' + sign + WholeNumbers.html(Number(r.due) || 0) + '</td>' +
             '<td class="text-center"><a href="javascript:void(0)" class="btn btn-sm btn-outline-primary credit-remind-one" data-id="' + r.customer_id + '">Remind</a></td>' +
           '</tr>'
         );
       });
-      $('#credit_outstanding_total').text(sign + total.toFixed(2));
+      $('#credit_outstanding_total').text(sign + WholeNumbers.money(total));
     });
   },
 

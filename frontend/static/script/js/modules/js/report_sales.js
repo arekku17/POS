@@ -175,10 +175,10 @@ PosnicPro.salereport = {
                                 if (discount > 0) {
                                     if (discountSign === '%') {
                                         discountValue = (price * discount / 100) * val.item_quantity;
-                                        discountDisplay = discount + '% (' + discountValue.toFixed(2) + ')';
+                                        discountDisplay = discount + '% (' + WholeNumbers.money(discountValue) + ')';
                                     } else {
                                         discountValue = discount * val.item_quantity;
-                                        discountDisplay = '₹ ' + discount + ' (' + discountValue.toFixed(2) + ')';
+                                        discountDisplay = '₹ ' + discount + ' (' + WholeNumbers.money(discountValue) + ')';
                                     }
                                     updatePrice = ((price * val.item_quantity) - discountValue).toFixed(2);
                                 } else {
@@ -436,7 +436,7 @@ PosnicPro.instantdetails = {
                 $('span.number').number(true, 2);
 
                 $('.instantcurrency_symbol').html(currency);
-                $('.instant_details_totalsale').html(tot.toFixed(2));
+                $('.instant_details_totalsale').html(WholeNumbers.html(tot));
                 $('.instant_details_noofsale').html(qty);
             }
         }, function (xhr) {
@@ -474,15 +474,15 @@ PosnicPro.salesummaryreport = {
                 if (exportTable.data('request') !== request) return;
                 if (response.type === 'success') {
                     var data = response.data;
-                    $('#sale_summary_discounts').html(data.discounts.toFixed(2));
-                    $('#sale_summary_profit').html(data.gross_profit.toFixed(2));
-                    $('#sale_summary_refund').html(data.refunds.toFixed(2));
-                    $('#sale_summary_companyprice').html(data.cogs.toFixed(2));
+                    $('#sale_summary_discounts').html(WholeNumbers.html(data.discounts));
+                    $('#sale_summary_profit').html(WholeNumbers.html(data.gross_profit));
+                    $('#sale_summary_refund').html(WholeNumbers.html(data.refunds));
+                    $('#sale_summary_companyprice').html(WholeNumbers.html(data.cogs));
 
-                    $('#sale_summary_excltaxval').html(data.sales_exclude_tax.toFixed(2));
-                    $('#sale_summary_incltaxval').html(data.sales_include_tax.toFixed(2));
-                    $('#sale_summary_netsale').html(data.net_sales.toFixed(2));
-                    $('#sale_summary_netsaletax').html(data.net_sales_tax.toFixed(2));
+                    $('#sale_summary_excltaxval').html(WholeNumbers.html(data.sales_exclude_tax));
+                    $('#sale_summary_incltaxval').html(WholeNumbers.html(data.sales_include_tax));
+                    $('#sale_summary_netsale').html(WholeNumbers.html(data.net_sales));
+                    $('#sale_summary_netsaletax').html(WholeNumbers.html(data.net_sales_tax));
 
                     // Order Type summary (Dine-in vs Take away)
                     var orderTypeSummary = data.order_type_summary || [];
@@ -505,9 +505,9 @@ PosnicPro.salesummaryreport = {
                         }
                     }
 
-                    $('#sale_summary_dinein_total').html(dineInTotal.toFixed(2));
+                    $('#sale_summary_dinein_total').html(WholeNumbers.html(dineInTotal));
                     $('#sale_summary_dinein_count').html(dineInCount);
-                    $('#sale_summary_takeaway_total').html(takeAwayTotal.toFixed(2));
+                    $('#sale_summary_takeaway_total').html(WholeNumbers.html(takeAwayTotal));
                     $('#sale_summary_takeaway_count').html(takeAwayCount);
 
                     // Respect table order setting: hide Order Type cards when table order is OFF

@@ -110,7 +110,7 @@ PosnicPro.customersearch = {
                                 '<div class="row align-items-center">' +
                                 '<div class="col-6">' +
                                 '<div class="text-left">' +
-                                '<h5 class="f-w-7 mb-0">' + sellingPriceList + '<h5 class="f-w-7 mb-0"><sup class="font-14 text_dark_cl">' + currencySign + '</sup><span class="discount_total text_dark_cl number">' + price.toFixed(2) + '</span></h5>' +
+                                '<h5 class="f-w-7 mb-0">' + sellingPriceList + '<h5 class="f-w-7 mb-0"><sup class="font-14 text_dark_cl">' + currencySign + '</sup><span class="discount_total text_dark_cl number">' + WholeNumbers.html(price) + '</span></h5>' +
                                 '</div>' +
                                 '</div>' +
                                 '<div class="col-6">' +
@@ -445,7 +445,7 @@ $(function () {
                     '<div class="row align-items-center">' +
                     '<div class="col-6">' +
                     '<div class="text-left">' +
-                    '<h5 class="f-w-7 mb-0">' + sellingPriceList + '<h5 class="f-w-7 mb-0"><sup class="font-14 text_dark_cl">' + currencySign + '</sup><span class="discount_total text_dark_cl number">' + price.toFixed(2) + '</span></h5>' +
+                    '<h5 class="f-w-7 mb-0">' + sellingPriceList + '<h5 class="f-w-7 mb-0"><sup class="font-14 text_dark_cl">' + currencySign + '</sup><span class="discount_total text_dark_cl number">' + WholeNumbers.html(price) + '</span></h5>' +
                     '</div>' +
                     '</div>' +
                     '<div class="col-6">' +
@@ -521,8 +521,8 @@ $(function () {
             } else {
                 price = suggestion.data.selling_price;
             }
-            var final_price = '<span class="suggestion-price pull-right">' + currency + '&nbsp;' + price.toFixed(2) + '</span>';
-            var del_price = '<div class="pull-right font-12" style="margin-top:-20px;"><del>' + currency + '&nbsp;' + sellingPrice.toFixed(2) + '</del></div>';
+            var final_price = '<span class="suggestion-price pull-right">' + currency + '&nbsp;' + WholeNumbers.html(price) + '</span>';
+            var del_price = '<div class="pull-right font-12" style="margin-top:-20px;"><del>' + currency + '&nbsp;' + WholeNumbers.html(sellingPrice) + '</del></div>';
 
             if (sellingPrice.toFixed(2) === price.toFixed(2)) {
                 del_price = '<span style="display:none;"></span>';

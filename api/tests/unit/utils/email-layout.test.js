@@ -80,12 +80,12 @@ describe('the document pieces', () => {
   test('items render with amounts formatted in the shop currency', () => {
     const t = itemsTable([{ name: 'Cola 750ml', qty: 2, price: 39.9, total: 79.8 }], '₹');
     expect(t).toContain('Cola 750ml');
-    expect(t).toContain('₹ 39.90');
-    expect(t).toContain('₹ 79.80');
+    expect(t).toContain('₹ 40');
+    expect(t).toContain('₹ 80');
   });
 
   test('the total row and the CTA button carry their values escaped', () => {
-    expect(totalRow('Total', 98.75, '₹')).toContain('₹ 98.75');
+    expect(totalRow('Total', 98.75, '₹')).toContain('₹ 99');
     const btn = ctaButton('Reset <b>now</b>', 'https://x.example/r?t=1&u=2');
     expect(btn).not.toContain('<b>now</b>');
     expect(btn).toContain('https://x.example/r?t=1&amp;u=2');

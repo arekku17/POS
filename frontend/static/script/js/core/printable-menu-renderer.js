@@ -49,7 +49,7 @@
         name.appendChild(document.createTextNode(item.name));
         line.appendChild(name);
         line.appendChild(node('span', 'pm-price', (currency ? currency + ' ' : '') +
-            Number(item.price).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })));
+            WholeNumbers.money(item.price)));
         article.appendChild(line);
         if (design.descriptions && item.description) article.appendChild(node('p', 'pm-description', item.description));
         return article;

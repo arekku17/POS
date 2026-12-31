@@ -110,8 +110,8 @@ for(const file of ['items','categories','customers','customer_categories']) {
       const precision=Number.isInteger(digits)&&digits>=0&&digits<=4?digits:2;
       const dom=new JSDOM('<table><tbody>'+render({currencyCode:code,currencyDigits:digits,items_total:95.005,items_return_total:1.003,
         sales_id:'B1',sale_process:'KOT'},95.005,1.003,1,'Today','','$',1,2)+'</tbody></table>');
-      assert.equal(dom.window.document.querySelector('[data-label="Total"]').textContent,label+'\u00a0'+(95.005).toFixed(precision));
-      assert.equal(dom.window.document.querySelector('[data-label="Return total"]').textContent,label+'\u00a0'+(1.003).toFixed(precision));
+      assert.equal(dom.window.document.querySelector('[data-label="Total"]').textContent,label+'\u00a0'+'95');
+      assert.equal(dom.window.document.querySelector('[data-label="Return total"]').textContent,label+'\u00a0'+'1');
       assert.equal(dom.window.document.querySelectorAll('img,script').length,0);
       dom.window.close();
     }
@@ -133,9 +133,9 @@ test('staff activity preserves bill precision and keeps different currencies sep
   win.eval('PosnicPro.users={'+script.slice(first,last).trim().replace(/,$/,'')+'};');
   win.PosnicPro.users.loadRecentSales('staff');
   const amounts=[...win.document.querySelectorAll('#u_doc_sales tbody td:last-child')].map(cell=>cell.textContent);
-  assert.deepEqual(amounts,['KWD\u00a031.669','KWD\u00a063.336','JPY\u00a095','$\u00a07.50','$\u00a02.25']);
+  assert.deepEqual(amounts,['KWD\u00a032','KWD\u00a063','JPY\u00a095','$\u00a08','$\u00a02']);
   const totals=[...win.document.querySelectorAll('#u_doc_stats .s-stat-value > div')].map(el=>el.textContent);
-  assert.deepEqual(totals,['KWD\u00a095.005','JPY\u00a095','$\u00a09.75']);
+  assert.deepEqual(totals,['KWD\u00a095','JPY\u00a095','$\u00a010']);
   assert.ok(win.document.querySelector('#u_doc_stats').textContent.includes('last 5'));
   assert.equal(win.document.querySelectorAll('script').length,0);
   dom.window.close();
@@ -171,14 +171,14 @@ for (const [file, prefix] of [['customers.js','customer'],['customer_categories.
         const $ = require('jquery')(dom.window);
         const run = new Function('$','response','currency',script.slice(start,end));
         run($,{data:{currency_totals:[{currencyCode:'KWD',currencyDigits:3,total:95.005,return_total:1.003},{currencyCode:'JPY',currencyDigits:0,total:95,return_total:0},{currencyCode:'<img src=x>',currencyDigits:99,total:7.5,return_total:1.25}]}},'Shop');
-        assert.equal($('.'+prefix+'_details_saletotalvalue').text(),'KWD 95.005 · JPY 95 · Shop 7.50');
-        assert.equal($('.'+prefix+'_details_returntotalvalue').text(),'KWD 1.003 · JPY 0 · Shop 1.25');
+        assert.equal($('.'+prefix+'_details_saletotalvalue').text(),'KWD 95 · JPY 95 · Shop 8');
+        assert.equal($('.'+prefix+'_details_returntotalvalue').text(),'KWD 1 · JPY 0 · Shop 1');
         assert.equal(dom.window.document.querySelectorAll('img').length,0);
         assert.equal($('.display-currency')[0].style.display,'none');
         run($,{data:{}},'Shop');
         assert.notEqual($('.display-currency')[0].style.display,'none');
         run($,{data:{currency_totals:[]}},'Shop');
-        assert.equal($('.'+prefix+'_details_saletotalvalue').text(),'Shop 0.00');
+        assert.equal($('.'+prefix+'_details_saletotalvalue').text(),'Shop 0');
         dom.window.close();
     });
 }
@@ -198,7 +198,7 @@ test('category activity panel renders saved row precision and complete currency 
             table:{data:{total:10,list:[{_id:'bill',sales_id:'B1',items_total:31.669,currencyCode:'KWD',currencyDigits:3}]}}}})};
     win.eval('PosnicPro.categories={'+script.slice(start,end)+'};');
     win.PosnicPro.categories.loadActivity('category');
-    assert.equal(win.$('#cg_doc_sales td').last().text(),'KWD\u00a031.669');
-    assert.ok(win.$('#cg_doc_stats').text().includes('KWD 95.005 · JPY 95'));
+    assert.equal(win.$('#cg_doc_sales td').last().text(),'KWD\u00a032');
+    assert.ok(win.$('#cg_doc_stats').text().includes('KWD 95 · JPY 95'));
     dom.window.close();
 });

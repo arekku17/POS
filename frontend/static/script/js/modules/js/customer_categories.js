@@ -113,13 +113,13 @@ PosnicPro.customercategory = {
                     + '<td>' + esc(r.sales_id) + '</td>'
                     + '<td class="q-muted">' + esc(r.string_date ? PosnicPro.convertDate(r.string_date) : '') + '</td>'
                     + '<td>' + esc(r.sale_process || 'Add') + '</td>'
-                    + '<td class="text-right">' + cur + '&nbsp;' + (Number(r.items_total) || 0).toFixed(2) + '</td>'
+                    + '<td class="text-right">' + cur + '&nbsp;' + WholeNumbers.html(Number(r.items_total) || 0) + '</td>'
                     + '</tr>';
             }).join('');
             $('#cc_doc_stats').append(
                 '<div class="s-stat"><div class="s-stat-value">' + total + '</div>'
                 + '<div class="s-stat-label">' + (total === 1 ? PosnicPro.i18n.t('lang_newsale_title', 'Sale') : PosnicPro.i18n.t('lang_rgrp_sales', 'Sales')) + '</div></div>'
-                + '<div class="s-stat"><div class="s-stat-value">' + cur + '&nbsp;' + pageValue.toFixed(2) + '</div>'
+                + '<div class="s-stat"><div class="s-stat-value">' + cur + '&nbsp;' + WholeNumbers.html(pageValue) + '</div>'
                 + '<div class="s-stat-label">Sold' + (total > list.length ? ' (last ' + list.length + ')' : '') + '</div></div>');
             $('#cc_doc_sales').removeClass('q-muted').html(
                 '<table class="q-items s-doc-purchases-table"><thead><tr>'
@@ -582,7 +582,7 @@ PosnicPro.customercategorydetails = {
                         // current time when no preformatted date is present.
                         let rawDate = row.string_date || row.date || row.created_date || row.updated_date;
                         let updateDate = rawDate ? PosnicPro.convertDate(rawDate) : '';
-                        let trow = '<tr> <td scope="row" data-label="#">' + row_no + '</td> <td data-label="Sale">' + row.sales_id + '</td> <td class="export-date" data-label="Date">' + updateDate + '</td> <td class="text-center" data-label="Process"><span class="' + process_class + '">' + (row.sale_process || 'Add') + '</span></td> <td class="text-center text-danger" data-label="Return qty">' + returnQty + '</td> <td class="text-right text-danger" data-label="Return total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + (Number(row.items_return_total) || 0).toFixed(Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td><td class="text-center text-success" data-label="Qty">' + salesQty + '</td><td class="text-right text-success" data-label="Total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + (Number(row.items_total) || 0).toFixed(Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td></tr>';
+                        let trow = '<tr> <td scope="row" data-label="#">' + row_no + '</td> <td data-label="Sale">' + row.sales_id + '</td> <td class="export-date" data-label="Date">' + updateDate + '</td> <td class="text-center" data-label="Process"><span class="' + process_class + '">' + (row.sale_process || 'Add') + '</span></td> <td class="text-center text-danger" data-label="Return qty">' + returnQty + '</td> <td class="text-right text-danger" data-label="Return total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + WholeNumbers.html(Number(row.items_return_total) || 0, Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td><td class="text-center text-success" data-label="Qty">' + salesQty + '</td><td class="text-right text-success" data-label="Total">' + (/^[A-Z]{3}$/.test(row.currencyCode || '') ? row.currencyCode : currency) + '&nbsp;' + WholeNumbers.html(Number(row.items_total) || 0, Number.isInteger(row.currencyDigits) && row.currencyDigits >= 0 && row.currencyDigits <= 4 ? row.currencyDigits : 2) + '</td></tr>';
                         $('#view_customercategorydetails').children('tbody').append(trow);
                         $('span.number').number(true, 2);
                     }
@@ -609,8 +609,8 @@ PosnicPro.customercategorydetails = {
                         const formatTotals = field => response.data.currency_totals.map(group => {
                             const label = /^[A-Z]{3}$/.test(group.currencyCode || '') ? group.currencyCode : currency;
                             const digits = Number.isInteger(group.currencyDigits) && group.currencyDigits >= 0 && group.currencyDigits <= 4 ? group.currencyDigits : 2;
-                            return label + ' ' + (Number(group[field]) || 0).toFixed(digits);
-                        }).join(' · ') || currency + ' 0.00';
+                            return label + ' ' + WholeNumbers.money(Number(group[field]) || 0);
+                        }).join(' · ') || currency + ' 0';
                         $('.customercategory_details_saletotalvalue').text(formatTotals('total'));
                         $('.customercategory_details_returntotalvalue').text(formatTotals('return_total'));
                     }

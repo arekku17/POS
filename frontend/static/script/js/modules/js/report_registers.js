@@ -225,9 +225,9 @@ PosnicPro.registerreport = {
                         
                         var trow = '<tr>' +
                             '<td>' + displayName + '</td>' +
-                            '<td>' + currency + '' + expectedAmount.toFixed(2) + '</td>' +
-                            '<td>' + currency + '' + countedAmount.toFixed(2) + '</td>' +
-                            '<td>' + currency + '' + difference.toFixed(2) + '</td>' +
+                            '<td>' + currency + '' + WholeNumbers.html(expectedAmount) + '</td>' +
+                            '<td>' + currency + '' + WholeNumbers.html(countedAmount) + '</td>' +
+                            '<td>' + currency + '' + WholeNumbers.html(difference) + '</td>' +
                             '</tr>';
                         
                         $('#view_payment_tally_tbody').append(trow);
@@ -238,7 +238,7 @@ PosnicPro.registerreport = {
                 for (var i = 0; i < response.data.list.length; i++) {
                     var row = response.data.list[i];
                     var row_no = (table.data('current_page') - 1) * table.data('per_page') + i + 1;
-                    var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.sale_id + '</td> <td>' + row.date + '</td> <td>' + row.register_paymentmode + '</td> <td class="text-right">' + currency + '' + row.register_return_total.toFixed(2) + '</td><td class="text-right">' + currency + '' + row.register_amount.toFixed(2) + '</td></tr>';
+                    var trow = '<tr> <td scope="row">' + row_no + '</td> <td>' + row.sale_id + '</td> <td>' + row.date + '</td> <td>' + row.register_paymentmode + '</td> <td class="text-right">' + currency + '' + WholeNumbers.html(row.register_return_total) + '</td><td class="text-right">' + currency + '' + WholeNumbers.html(row.register_amount) + '</td></tr>';
                     $('#view_registerdetails').children('tbody').append(trow);
                 }
             }
@@ -276,7 +276,7 @@ PosnicPro.registerproductreport = {
                 if (response.type === 'success') {
                     var currency = PosnicPro.local.get('currencySign');
                     $('.clear_register_text').html('');
-                    $('.clear_register_value').html(currency + '&nbsp;<span class="number">0.00</span>');
+                    $('.clear_register_value').html(currency + '&nbsp;<span class="number">0</span>');
                     const commonData = response.data.common_details;
                     if (commonData.length === 0) {
                         $('.register_details').hide();
@@ -341,7 +341,7 @@ PosnicPro.registerproductreport = {
                     let difference = counted_amount - expectedval_data;
                     $("#register_report_expected").html(currency + '&nbsp;<span class="number">' + expectedval_data + '</span>');
                     $("#register_report_actual").html(currency + '&nbsp;<span class="number">' + counted_amount + '</span>');
-                    $("#register_report_difference").html(currency + '&nbsp;' + parseFloat(difference) + '');
+                    $("#register_report_difference").html(currency + '&nbsp;' + WholeNumbers.html(parseFloat(difference)));
                     $("#register_report_transaction").html(count);
                     $("#register_report_totalamount").html(currency + '&nbsp;<span class="number">' + total + '</span>');
                     $("#register_report_recived").html(currency + '&nbsp;<span class="number">' + recive_payement + '</span>');

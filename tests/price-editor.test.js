@@ -153,7 +153,7 @@ test("page size reaches API and changing branch cannot carry an unsaved price in
   assert.equal(f.queries.at(-1).get("pageSize"), "100");
   f.branch("bbbbbbbbbbbbbbbbbbbbbbbb");
   await f.p.gridLoad(1);
-  assert.equal(f.$('[data-price-field="selling_price"]').val(), "20.00");
+  assert.equal(f.$('[data-price-field="selling_price"]').val(), "20");
   assert.equal(f.$("#ps-grid-count").text(), "0 items changed");
   f.close();
 });
@@ -236,7 +236,7 @@ test("file picker uploads for review without applying and hides unchanged rows",
   assert.equal(sent.data.get("allowZero"), "false");
   assert.equal(f.$("#ps-sheet-import").prop("hidden"), true);
   assert.equal(f.$("#ps-job-view tbody tr").length, 1);
-  assert.match(f.$("#ps-job-view tbody").text(), /20.00.*25.00/);
+  assert.match(f.$("#ps-job-view tbody").text(), /20.*25/);
   assert.equal(
     f.calls.some((c) => c.action === "process"),
     false,
@@ -572,7 +572,7 @@ test('synced applied history is clearly read-only and does not offer job executi
     await f.p.sheetJob('123456789012345678901234');
     assert.match(f.$('#ps-sheet-title').text(),/synced history/);
     assert.match(f.$('#ps-job-view').text(),/not the full cloud schedule/);
-    assert.match(f.$('#ps-job-view').text(),/10.00.*12.00/);
+    assert.match(f.$('#ps-job-view').text(),/10.*12/);
     assert.doesNotMatch(f.$('#ps-job-view button').text(),/Download result report|Apply|Cancel|Edit schedule/);
   } finally { f.close(); }
 });

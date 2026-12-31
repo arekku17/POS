@@ -186,8 +186,8 @@ h2{font-size:20px;margin:4px 0 16px}
           <button class="icon-btn scan-only" id="p-scan" type="button" aria-label="Escanear" data-wa="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
         </div></div>
       <div class="row">
-        <div class="field"><label for="p-price" data-w="price">Precio venta *</label><input id="p-price" inputmode="decimal" placeholder="0.00"></div>
-        <div class="field"><label for="p-cost" data-w="cost">Costo</label><input id="p-cost" inputmode="decimal" placeholder="0.00"></div>
+        <div class="field"><label for="p-price" data-w="price">Precio venta *</label><input id="p-price" inputmode="decimal" placeholder="0"></div>
+        <div class="field"><label for="p-cost" data-w="cost">Costo</label><input id="p-cost" inputmode="decimal" placeholder="0"></div>
       </div>
       <div class="field"><label for="p-category" data-w="category">Categoría</label><select id="p-category"></select></div>
       <div class="row">
@@ -385,10 +385,10 @@ h2{font-size:20px;margin:4px 0 16px}
   }
   function fmtQty(milli) {
     var v = milli / 1000;
-    return v.toLocaleString(lang, { maximumFractionDigits: 3 });
+    return v.toLocaleString('en-US', { maximumFractionDigits: 3 });
   }
   function fmtMoney(minor) {
-    return (minor / 100).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (minor / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
   }
   function isWeighed(item) { return item.quantityScale === 1000; }
   function imageUrl(src) {
@@ -1026,7 +1026,7 @@ h2{font-size:20px;margin:4px 0 16px}
       var row = el('div', 'vrow');
       row.appendChild(el('b', null, ($('p-name').value.trim() || '…') + ' / ' + v.name));
       var grid = el('div', 'row');
-      [['price', 'price', $('p-price').value || '0.00'], ['qty', 'opening', '0']].forEach(function (f) {
+      [['price', 'price', $('p-price').value || '0'], ['qty', 'opening', '0']].forEach(function (f) {
         if (f[0] === 'qty' && !tracked) return;
         var field = el('div', 'field');
         var lab = el('label', null, t(f[1]).replace(' *', ''));

@@ -67,7 +67,7 @@ PosnicPro.registers = {
         if (!r) return;
         PosnicPro.registers._openTarget = r;
         $('#register_open_name').text(r.register_name);
-        $('#register_open_float').val('0.00');
+        $('#register_open_float').val('0');
         $('#register_open_modal').modal('show');
     },
     confirmOpen: function () {
@@ -128,7 +128,7 @@ PosnicPro.registers = {
                 var data = response.data;
                 PosnicPro.record_id = id;
                 $('#register_view_name').text(data.register_name);
-                $('#register_view_amount').text(data.register_amount.toFixed(2));
+                $('#register_view_amount').html(WholeNumbers.html(data.register_amount));
                 $('#register_view_branch_name').text(data.branch_name);
                 $('#register_view_sale_id').text(data.sales_id);
                 var updateDate = PosnicPro.convertDate(data.date);
@@ -238,7 +238,7 @@ PosnicPro.registers.desk = {
     money: function (value) {
         var amount = PosnicPro.registers.desk.round(value);
         return (amount < 0 ? '-' : '') + (PosnicPro.local.get('currencySign') || '') +
-            Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            WholeNumbers.money(Math.abs(amount));
     },
     number: function (text) {
         var value = parseFloat(String(text || '').replace(/,/g, ''));
@@ -344,7 +344,7 @@ PosnicPro.registers.desk = {
         var expected = desk.data.drawer.expected;
         $('#cash_expected').text(desk.money(expected));
         if (!$('#cash_counted').is(':focus')) {
-            $('#cash_counted').val(desk.counted === null ? '' : desk.counted.toFixed(2));
+            $('#cash_counted').val(desk.counted === null ? '' : WholeNumbers.field(desk.counted));
         }
         var state = desk.compare(desk.counted, expected);
         $('#cash_difference_tile').removeClass('is-ok is-short is-over').addClass(state.css);
@@ -601,7 +601,7 @@ $(document).on('input', '.cash-count-input', function () {
     PosnicPro.registers.desk.setTotal(PosnicPro.registers.desk.number(this.value));
 }).on('blur', '#cash_counted', function () {
     var counted = PosnicPro.registers.desk.counted;
-    this.value = counted === null ? '' : counted.toFixed(2);
+    this.value = counted === null ? '' : WholeNumbers.field(counted);
 }).on('click', '#cash_count_clear', function () {
     PosnicPro.registers.desk.setTotal(null);
     $('#cash_counted').val('');

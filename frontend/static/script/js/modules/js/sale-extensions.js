@@ -57,7 +57,7 @@
       var item = row.querySelector('[id^="addSalesLineItemId_"]');
       if (!item) return null;
       var id = item.textContent.trim();
-      var read = function (prefix) { var node = document.getElementById(prefix + id); return node ? (node.value === undefined ? node.textContent : node.value) : ''; };
+      var read = function (prefix) { var node = document.getElementById(prefix + id); return node ? (node.value === undefined ? $(node).text() : node.value) : ''; };
       var quantity = Number(read('touchsale_item_qty'));
       var total = Number(read('addSalesLineTotal_').replace(/,/g, ''));
       var price = Number(read('saleInlineItemPrice_'));

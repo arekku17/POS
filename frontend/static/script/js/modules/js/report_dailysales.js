@@ -435,14 +435,14 @@ PosnicPro.quickreport = {
         [['Cash received', summaryCash], ['Card received', summaryCard], ['Total payments received', tenderTotal]].forEach(function (entry) {
           var card = $('<div class="card p-3 mb-1">');
           $('<span>').text(entry[0]).appendTo(card);
-          $('<strong class="h4 mb-0">').text((PosnicPro.local.get('currencySign') || '') + safeNum(entry[1]).toFixed(2)).appendTo(card);
+          $('<strong class="h4 mb-0">').text((PosnicPro.local.get('currencySign') || '') + WholeNumbers.money(safeNum(entry[1]))).appendTo(card);
           summary.append(card);
         });
 
         // The PDF's Summary section - the on-screen stat cards are divs the
         // exporter cannot gather, so the numbers ride this hidden table.
         (function () {
-          var money = function (n) { return Number(n || 0).toFixed(2); };
+          var money = function (n) { return WholeNumbers.money(Number(n || 0)); };
           var rows = '<tr><td><lang class="lang_total_sales">Total sales</lang></td><td class="text-right">' + money(PosnicPro.quickreport.lastReport.total) + '</td></tr>'
             + '<tr><td><lang class="lang_items_sold">Items sold</lang></td><td class="text-right">' + PosnicPro.quickreport.lastReport.qty + '</td></tr>'
             + '<tr><td><lang class="lang_payments_received">Payments received</lang></td><td class="text-right">' + money(PosnicPro.quickreport.lastReport.tenderTotal) + '</td></tr>';
@@ -484,7 +484,7 @@ PosnicPro.quickreport = {
 
                 let rowHTML = '<tr>' +
                   '<td class="text-left">' + typeLabel + '</td>' +
-                  '<td class="text-right">' + currency + ' <span class="number">' + discountAmount.toFixed(2) + '</span></td>' +
+                  '<td class="text-right">' + currency + ' <span class="number">' + WholeNumbers.html(discountAmount) + '</span></td>' +
                   '</tr>';
 
                 $("#daily_report_extra_discount_details tbody").append(rowHTML);
@@ -503,7 +503,7 @@ PosnicPro.quickreport = {
 
         if (PosnicPro.local.get("table_options") !== "enable") {
           $("#daily_report_table_summary tbody").children("tr").remove();
-          $(".daily_report_table_total").text("0.00");
+          $(".daily_report_table_total").text("0");
           $(".daily_report_table_pax").text("");
           $("#daily_report_table_summary").closest(".col-sm").hide();
           $(".table-dine-summary-section").hide();
@@ -970,7 +970,7 @@ PosnicPro.quickreport = {
   /* The slip document, one builder for every print rail. Always Spanish. */
   _slipDoc: function (report) {
     var sign = PosnicPro.local.get('currencySign') || '$';
-    var money = function (n) { return sign + Number(n || 0).toFixed(2); };
+    var money = function (n) { return sign + WholeNumbers.money(Number(n || 0)); };
     var PAY = { cash: 'Efectivo', card: 'Tarjeta', cheque: 'Cheque', credit: 'Crédito', 'credit card': 'Tarjeta de crédito',
       'debit card': 'Tarjeta de débito', transfer: 'Transferencia', 'bank transfer': 'Transferencia', wallet: 'Monedero', unknown: 'Otro' };
     var payLabel = function (label) { return PAY[String(label || '').trim().toLowerCase()] || label; };

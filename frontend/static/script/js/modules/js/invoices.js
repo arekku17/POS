@@ -209,7 +209,7 @@ PosnicPro.invoices = {
                 + '<option value="percent"' + (l.dtype === 'percent' ? ' selected' : '') + '>%</option>'
                 + '<option value="amount"' + (l.dtype === 'amount' ? ' selected' : '') + '>amt</option></select>'
                 + '<input type="number" class="qe-l-dval form-control" min="0" step="0.01" value="' + esc(l.dval) + '"></div></td>'
-                + '<td class="text-right qe-l-total" style="white-space:nowrap; padding-top:12px;">' + PosnicPro.quotes._edLineTotal(l).toFixed(2) + '</td>'
+                + '<td class="text-right qe-l-total" style="white-space:nowrap; padding-top:12px;">' + WholeNumbers.html(PosnicPro.quotes._edLineTotal(l)) + '</td>'
                 + '<td><button type="button" class="btn qe-l-del" title="Remove line" data-t-title="lang_remove_line">&times;</button></td>'
                 + '</tr>';
         });
@@ -223,7 +223,7 @@ PosnicPro.invoices = {
                 + '<input type="number" class="qe-c-val form-control" style="max-width:100px;" min="0" step="0.01" value="' + esc(c.value) + '">'
                 + '<select class="qe-c-sign form-control" style="max-width:80px;"><option value="1"' + (c.sign !== -1 ? ' selected' : '') + '>add</option>'
                 + '<option value="-1"' + (c.sign === -1 ? ' selected' : '') + '>less</option></select>'
-                + '<span class="input-group-text qe-c-out">0.00</span>'
+                + '<span class="input-group-text qe-c-out">0</span>'
                 + '<div class="input-group-append"><button type="button" class="btn btn-outline-danger qe-c-del">&times;</button></div>'
                 + '</div>';
         });
@@ -241,7 +241,7 @@ PosnicPro.invoices = {
             var t = PosnicPro.quotes._edLineTotal(l);
             subtotal += t;
             taxSum += PosnicPro.quotes._edLineTax(l);
-            $('#ie_lines tr[data-i="' + i + '"] .qe-l-total').text(t.toFixed(2));
+            $('#ie_lines tr[data-i="' + i + '"] .qe-l-total').html(WholeNumbers.html(t));
         });
         subtotal = r2(subtotal);
         taxSum = r2(taxSum);
@@ -256,7 +256,7 @@ PosnicPro.invoices = {
         ed.charges.forEach(function (c, i) {
             var computed = c.type === 'percent' ? r2((base * (Number(c.value) || 0)) / 100) : r2(Number(c.value) || 0);
             chargesSum += (c.sign === -1 ? -1 : 1) * computed;
-            $('#ie_charges .qe-charge[data-i="' + i + '"] .qe-c-out').text((c.sign === -1 ? '-' : '') + computed.toFixed(2));
+            $('#ie_charges .qe-charge[data-i="' + i + '"] .qe-c-out').text((c.sign === -1 ? '-' : '') + WholeNumbers.money(computed));
             if (c.name) { chargeRows.push({ name: c.name, sign: c.sign, computed: computed }); }
         });
         chargesSum = r2(chargesSum);
@@ -858,7 +858,7 @@ PosnicPro.invoices = {
 
     /* --------------------------------------------------------------- PDF -- */
     _pdfMoney: function (n) {
-        return 'Rs ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return 'Rs ' + WholeNumbers.money(Number(n || 0));
     },
     _dmy: function (v) {
         if (!v) { return ''; }
@@ -979,8 +979,8 @@ PosnicPro.invoices = {
         var openWa = function (msg) { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); };
         var owed = PosnicPro.invoices._booked(inv) ? Number(inv.balance || 0) : Number(inv.total || 0);
         var head = (inv.status === 'draft' ? PosnicPro.i18n.t('lang_proforma_invoice', 'Proforma invoice ') : PosnicPro.i18n.t('lang_invoice_3', 'Invoice ')) + (inv.invoice_id || '') + ' from ' + shop
-            + '\nTotal: ' + Number(inv.total || 0).toFixed(2)
-            + (inv.status === 'paid' ? '\nPaid - thank you' : '\nBalance due: ' + owed.toFixed(2)
+            + '\nTotal: ' + WholeNumbers.money(Number(inv.total || 0))
+            + (inv.status === 'paid' ? '\nPaid - thank you' : '\nBalance due: ' + WholeNumbers.money(owed)
                 + (inv.due_date ? ' by ' + new Date(inv.due_date).toLocaleDateString('en-IN') : ''));
         PosnicPro.invoices.shareLink(function (url) {
             if (url) {
@@ -988,7 +988,7 @@ PosnicPro.invoices = {
                 return;
             }
             openWa(head + '\n\nItems:\n' + (inv.items || []).map(function (l) {
-                return '- ' + l.item_name + ' x' + l.qty + ' = ' + Number(l.line_total || 0).toFixed(2);
+                return '- ' + l.item_name + ' x' + l.qty + ' = ' + WholeNumbers.money(Number(l.line_total || 0));
             }).join('\n'));
         });
     },
@@ -1050,7 +1050,7 @@ PosnicPro.invoices = {
         var inv = PosnicPro.invoices._current;
         if (!inv) { return; }
         var due = PosnicPro.invoices._booked(inv) ? Number(inv.balance || 0) : Number(inv.total || 0);
-        $('#ie_pay_amount').val(due.toFixed(2));
+        $('#ie_pay_amount').val(WholeNumbers.field(due));
         $('#ie_pay_balance').html(PosnicPro.invoices._money(due));
         $('#ie_pay_reference').val('');
         $('#invoices_pay_strip').show();

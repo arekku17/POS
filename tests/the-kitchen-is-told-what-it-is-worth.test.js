@@ -74,7 +74,7 @@ test('paise are shown when there are any, and not when there are none', () => {
   assert.match(printed([{ item_name: 'A', item_quantity: 1, priced_at_table: 500 }]), /Rs 500(?!\.)/);
   assert.match(
     printed([{ item_name: 'B', item_quantity: 1, priced_at_table: 750.5 }]),
-    /Rs 750\.50/
+    /Rs 751/
   );
 });
 

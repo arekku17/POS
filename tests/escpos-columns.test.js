@@ -151,7 +151,7 @@ test('a long name runs on underneath without moving the numbers', () => {
   const text = decode(renderSale(long, { paperWidth: '58' }));
   const lines = text.split('\n');
 
-  const withNumbers = lines.filter((l) => /\d\.\d\d$/.test(l.replace(/\s+$/, '')));
+  const withNumbers = lines.filter((l) => /(1,250|40)$/.test(l.replace(/\s+$/, '')));
   const ends = withNumbers.map((l) => l.replace(/\s+$/, '').length);
   assert.strictEqual(new Set(ends).size, 1, 'numbers stay in column while the name wraps');
 

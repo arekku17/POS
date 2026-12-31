@@ -73,20 +73,19 @@
     if (!Number.isSafeInteger(value)) throw new Error('Invalid amount');
     return value / policy(setting).factor;
   }
-  function format(value, setting = {}, locale) {
+  // Shown whole, with a comma every three digits whatever the browser's
+  // language. Amounts are still charged and stored in minor units.
+  function format(value, setting = {}) {
     const p = policy(setting),
       amount = Number(value) || 0;
-    const options = {
-      minimumFractionDigits: p.currencyDigits,
-      maximumFractionDigits: p.currencyDigits,
-    };
+    const options = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
     if (p.currencyCode)
-      return new Intl.NumberFormat(locale, {
+      return new Intl.NumberFormat('en-US', {
         ...options,
         style: 'currency',
         currency: p.currencyCode,
       }).format(amount);
-    return p.currencySymbol + new Intl.NumberFormat(locale, options).format(amount);
+    return p.currencySymbol + new Intl.NumberFormat('en-US', options).format(amount);
   }
   const api = { policy, snapshot, toMinor, fromMinor, format };
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -110,7 +109,7 @@
         JSON.stringify(policy(value))
       );
     api.display = (value) =>
-      format(value, api.current(), host.document?.documentElement.lang || undefined);
+      format(value, api.current());
     api.html = (value) =>
       api
         .display(value)

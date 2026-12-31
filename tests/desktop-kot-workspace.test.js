@@ -67,7 +67,7 @@ test('transfer is read-only until the reviewed amounts are confirmed',async()=>{
   await app.transfer('sale');w.document.querySelector('[name=table]').value='destination';w.document.querySelector('[name=qty0]').value='1';
   const submit=()=>w.document.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
   submit();await flush();assert.equal(requests.length,1);assert.ok(requests[0].url.endsWith('/preview'));assert.equal(w.localStorage.length,0);
-  assert.match(w.document.querySelector('dialog').textContent,/₹10\.00/);
+  assert.match(w.document.querySelector('dialog').textContent,/₹10/);
   submit();await flush();assert.ok(requests[1].url.endsWith('/complete'));assert.equal(requests[1].body.revision,'rev');assert.deepEqual(requests[1].body.items,[{id:'c0i0',quantity:1,servedQuantity:0}]);assert.equal(w.localStorage.length,0);dom.window.close();
 });
 

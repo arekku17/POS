@@ -61,7 +61,7 @@ test('stale price previews cannot replace newer prices or open-price mode',async
   await new Promise(r=>setTimeout(r,330));
   calls[1].ok({type:'success',data:{base:200,discount:0,tax:0,total:200}});
   calls[0].ok({type:'success',data:{base:100,discount:0,tax:0,total:100}});
-  assert.match($('#item_price_preview').text(),/200\.00/);
+  assert.match($('#item_price_preview').text(),/200/);
   $('#item_open_price').prop('checked',true);app.items.refreshCreateSummary();
   calls[1].ok({type:'success',data:{base:200,discount:0,tax:0,total:200}});
   assert.match($('#item_price_preview').text(),/entered at the sale/);

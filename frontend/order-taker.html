@@ -202,7 +202,7 @@ h2{font-size:20px;margin:4px 0 16px}
     <div id="cart-body">
       <div id="lines" class="stack"></div>
       <div class="totals">
-        <div class="row"><span data-w="estTotal">Total estimado</span><b id="total">0.00</b></div>
+        <div class="row"><span data-w="estTotal">Total estimado</span><b id="total">0</b></div>
         <p class="note" data-w="estNote">La caja confirma precios, impuestos y descuentos al cobrar.</p>
       </div>
       <div class="field"><label for="customer" data-w="customer">Cliente o referencia</label>
@@ -363,9 +363,9 @@ h2{font-size:20px;margin:4px 0 16px}
   function round3(v) { return Math.round(v * 1000) / 1000; }
   var currency = localStorage.getItem('currencySign') || '';
   function money(v) {
-    /* Point for decimals in either language (450.00, 1,250.50): the shop's
-       own receipts and till read that way. */
-    var s = (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    /* Whole, with a comma for thousands in either language: the shop's own
+       receipts and till read that way. */
+    var s = (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
     return currency ? currency + ' ' + s : s;
   }
   function fmtQty(v) { return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
@@ -815,7 +815,7 @@ h2{font-size:20px;margin:4px 0 16px}
     pf.appendChild(el('label', null, open ? t('openPrice') : t('price')));
     var priceInput = el('input');
     priceInput.inputMode = 'decimal';
-    priceInput.placeholder = '0.00';
+    priceInput.placeholder = '0';
     priceInput.value = basePrice ? String(basePrice) : '';
     priceInput.addEventListener('focus', function () { this.select(); });
     pf.appendChild(priceInput);
