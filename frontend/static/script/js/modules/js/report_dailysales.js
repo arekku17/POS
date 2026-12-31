@@ -844,8 +844,9 @@ PosnicPro.quickreport = {
 
   /*
    * Corte de caja: the day-close slip (owner: many shops have ONLY thermal
-   * printers). It is printed in Spanish, with one line per product sold and
-   * its price.
+   * printers). It is printed in Spanish and kept short: one line per product
+   * (its sizes added together), the total, and the total of each payment
+   * method.
    *
    * Three rails, in this order:
    *   - a Bluetooth printer paired from the header (web): the slip is drawn
@@ -948,26 +949,16 @@ PosnicPro.quickreport = {
       if (m.value) h += '<div style="' + row + '"><span>' + esc(m.label) + '</span><span style="' + right + '">' + esc(m.value) + '</span></div>';
     });
     doc.sections.forEach(function (sec) {
-      if (sec.type === 'items' && !(sec.rows || []).length) return;
+      if (sec.type === 'pairs' && !(sec.rows || []).length) return;
       h += hr;
       if (sec.name) h += '<div style="font-weight:700;margin-bottom:2px;">' + esc(sec.name) + '</div>';
-      if (sec.type === 'pairs' || sec.type === 'blanks') {
-        (sec.rows || []).forEach(function (r) {
-          if (typeof r === 'string') {
-            h += '<div style="' + row + 'padding:6px 0 1px;"><span>' + esc(r) + '</span><span style="flex:1;border-bottom:1px solid #000;margin-left:6px;"></span></div>';
-          } else {
-            h += '<div style="' + row + '"><span>' + esc(r.label) + '</span><span style="' + right + '">' + esc(r.value) + '</span></div>';
-          }
+      if (sec.type === 'pairs') {
+        sec.rows.forEach(function (r) {
+          h += '<div style="' + row + '"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">' + esc(r.label) + '</span><span style="' + right + '">' + esc(r.value) + '</span></div>';
         });
         if (sec.total) h += '<div style="' + row + 'font-weight:700;border-top:1px solid #000;margin-top:2px;"><span>' + esc(sec.total.label) + '</span><span style="' + right + '">' + esc(sec.total.value) + '</span></div>';
       } else if (sec.type === 'total') {
         h += '<div style="' + row + 'font-weight:700;font-size:15px;"><span>' + esc(sec.label) + '</span><span style="' + right + '">' + esc(sec.value) + '</span></div>';
-      } else if (sec.type === 'items') {
-        (sec.rows || []).forEach(function (r) {
-          h += '<div style="' + row + 'padding:2px 0;"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">' + esc(r.name)
-            + '<br><span style="font-size:11px;">' + esc(r.qty) + ' x ' + esc(r.price) + '</span></span>'
-            + '<span style="' + right + 'font-weight:700;">' + esc(r.amount) + '</span></div>';
-        });
       } else if (sec.type === 'note') {
         h += '<div style="text-align:center;font-size:11px;">' + esc(sec.text) + '</div>';
       }
@@ -985,55 +976,54 @@ PosnicPro.quickreport = {
     var payLabel = function (label) { return PAY[String(label || '').trim().toLowerCase()] || label; };
     var qtyText = function (q) { return Number(q) % 1 === 0 ? String(Number(q)) : Number(q).toFixed(3).replace(/0+$/, ''); };
 
-    // Cash is the figure the slip exists for, so it is named rather than left
-    // for the reader to find among the other tenders.
-    var cash = 0;
-    for (var i = 0; i < report.payments.length; i++) {
-      if (/^cash$/i.test(report.payments[i].label)) cash += report.payments[i].amount;
-    }
+    // Rows that read the same on paper are one row: the figures are added up
+    // under the first spelling met, largest total first.
+    var grouped = function (rows) {
+      var byKey = Object.create(null), out = [];
+      rows.forEach(function (r) {
+        var key = r.label.toLowerCase();
+        if (!byKey[key]) { byKey[key] = { label: r.label, qty: 0, amount: 0 }; out.push(byKey[key]); }
+        byKey[key].qty += Number(r.qty) || 0;
+        byKey[key].amount += Number(r.amount) || 0;
+      });
+      return out.sort(function (a, b) { return b.amount - a.amount; });
+    };
 
-    // Every product sold, one line each, largest sale first, with its price.
-    // The price is what was charged per unit (line total / quantity), so the
-    // lines add up to the total on the slip.
-    var sold = report.products.filter(function (p) { return p && p.name && Number(p.qty); })
-      .sort(function (a, b) { return b.total - a.total; });
+    // A size or variant is named "Product / Size", so what comes before the
+    // first " / " is the product the slip counts.
+    var products = grouped(report.products.filter(function (p) { return p && p.name; }).map(function (p) {
+      var name = String(p.name).trim();
+      return { label: name.split(' / ')[0].trim() || name, qty: p.qty, amount: p.total };
+    })).filter(function (p) { return p.qty || p.amount; });
+    var payments = grouped(report.payments.map(function (p) {
+      return { label: String(payLabel(p.label) || 'Otro'), amount: p.amount };
+    }));
 
-    var period = report.period && !/^full day$/i.test(report.period) ? report.period : 'Día completo';
+    // One whole day is a date; anything else needs both ends with their time.
+    var from = /^(\d{4})\/(\d{2})\/(\d{2}) 12:00 AM$/.exec(report.from);
+    var wholeDay = from && report.to === report.from.replace('12:00 AM', '11:59 PM');
+    var meta = wholeDay ? [{ label: 'Fecha', value: from[3] + '/' + from[2] + '/' + from[1] }]
+      : [{ label: 'Desde', value: report.from }, { label: 'Hasta', value: report.to }];
+    if (report.period && !/^full day$/i.test(report.period)) meta.push({ label: 'Periodo', value: report.period });
+    meta.push({ label: 'Impreso', value: new Date().toLocaleString('es-MX', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+    }) });
 
     return {
       shop: report.branch.branch_name || '',
       title: 'CORTE DE CAJA',
-      meta: [
-        { label: 'Desde', value: report.from },
-        { label: 'Hasta', value: report.to },
-        { label: 'Periodo', value: period },
-        { label: 'Impreso', value: new Date().toLocaleString('es-MX') },
-        { label: 'Por', value: PosnicPro.local.get('loginuser_name') || '' }
-      ],
+      meta: meta,
       sections: [
-        { type: 'items', name: 'PRODUCTOS VENDIDOS',
-          rows: sold.map(function (p) {
-            return { name: p.name, qty: qtyText(p.qty), price: money(p.total / Number(p.qty)), amount: money(p.total) };
+        { type: 'pairs', name: 'PRODUCTOS',
+          rows: products.map(function (p) {
+            return { label: qtyText(p.qty) + ' ' + p.label, value: money(p.amount) };
           }) },
-        { type: 'pairs', name: 'VENTAS', rows: [
-          { label: 'Artículos vendidos', value: qtyText(report.qty) },
-          { label: 'Subtotal', value: money(report.subtotal) }
-        ] },
-        { type: 'total', label: 'TOTAL VENDIDO', value: money(report.total) },
+        { type: 'total', label: 'TOTAL', value: money(report.total) },
         { type: 'pairs', name: 'FORMAS DE PAGO',
-          rows: report.payments.map(function (p) {
-            return { label: payLabel(p.label), value: money(p.amount) };
+          rows: payments.map(function (p) {
+            return { label: p.label, value: money(p.amount) };
           }),
-          total: { label: 'Total recibido', value: money(report.tenderTotal) } },
-        /*
-         * The cash figure sits at the head of the handover block, directly
-         * above the line the count goes on. The rest is left blank on
-         * purpose: the app cannot know what is physically in the drawer.
-         */
-        { type: 'blanks', name: 'ENTREGA DE CAJA', rows: [
-          { label: 'Ventas en efectivo', value: money(cash) },
-          'Fondo inicial', 'Efectivo contado', 'Diferencia', 'Entregado a', 'Firma'
-        ] }
+          total: { label: 'Total recibido', value: money(report.tenderTotal) } }
       ]
     };
   },
